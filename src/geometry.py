@@ -28,11 +28,47 @@ class Rectangle:
         )
 
 
+@dataclass(frozen=True)
+class Circle:
+    """Planar cross-section of a cylindrical obstacle."""
+    cx: float
+    cy: float
+    radius: float
+
+    def __post_init__(self):
+        if not np.isfinite([self.cx, self.cy, self.radius]).all() or self.radius <= 0:
+            raise ValueError("Invalid circle")
+
+    @property
+    def center(self):
+        return np.array([self.cx, self.cy], dtype=float)
+
+    @property
+    def xmin(self): return self.cx-self.radius
+    @property
+    def ymin(self): return self.cy-self.radius
+    @property
+    def xmax(self): return self.cx+self.radius
+    @property
+    def ymax(self): return self.cy+self.radius
+
+    def contains(self, point):
+        return bool(np.linalg.norm(point-self.center) <= self.radius)
+
+    def nearest_point(self, point):
+        delta = np.asarray(point)-self.center
+        norm = float(np.linalg.norm(delta))
+        return self.center + delta * min(1.0, self.radius/norm) if norm else self.center
+
+
+Obstacle = Rectangle | Circle
+
+
 def pairwise_sup_distance(path_a: np.ndarray, path_b: np.ndarray) -> float:
     return float(np.max(np.linalg.norm(path_a - path_b, axis=1)))
 
 
-def point_to_rect_distance(point: np.ndarray, rect: Rectangle) -> float:
+def point_to_rect_distance(point: np.ndarray, rect: Obstacle) -> float:
     nearest = rect.nearest_point(point)
     return float(np.linalg.norm(point - nearest))
 
@@ -88,7 +124,13 @@ def segment_to_segment_distance(a1: np.ndarray, a2: np.ndarray, b1: np.ndarray, 
     )
 
 
-def segment_to_rect_distance(seg_a: np.ndarray, seg_b: np.ndarray, rect: Rectangle) -> float:
+def segment_to_rect_distance(seg_a: np.ndarray, seg_b: np.ndarray, rect: Obstacle) -> float:
+    """Distance to a closed obstacle; legacy name supports circles too."""
+    if isinstance(rect, Circle):
+        d = seg_b-seg_a
+        dd = float(d @ d)
+        t = np.clip(float((rect.center-seg_a) @ d)/dd, 0, 1) if dd else 0.
+        return max(0., float(np.linalg.norm(seg_a + t*d - rect.center)) - rect.radius)
     if rect.contains(seg_a) or rect.contains(seg_b):
         return 0.0
     corners = [
@@ -177,9 +219,11 @@ def compute_makespan(aligned_paths: np.ndarray, goals: np.ndarray, dt: float, at
     return float(last_arrival)
 
 
-def signed_rect_distance(points: np.ndarray, rect: Rectangle) -> np.ndarray:
-    """Signed Euclidean distance (metres), negative inside an axis-aligned box."""
+def signed_rect_distance(points: np.ndarray, rect: Obstacle) -> np.ndarray:
+    """Signed Euclidean distance (metres), negative inside the obstacle."""
     p = np.asarray(points)
+    if isinstance(rect, Circle):
+        return np.linalg.norm(p-rect.center, axis=-1)-rect.radius
     lo = np.array([rect.xmin, rect.ymin])
     hi = np.array([rect.xmax, rect.ymax])
     outside = np.maximum(np.maximum(lo - p, p - hi), 0.0)
@@ -187,9 +231,13 @@ def signed_rect_distance(points: np.ndarray, rect: Rectangle) -> np.ndarray:
     return np.linalg.norm(outside, axis=-1) - np.maximum(inside, 0.0)
 
 
-def rect_escape(point: np.ndarray, rect: Rectangle) -> tuple[float, np.ndarray]:
+def rect_escape(point: np.ndarray, rect: Obstacle) -> tuple[float, np.ndarray]:
     """Signed clearance and unit outward normal, deterministic tie resolution."""
     p = np.asarray(point, dtype=float)
+    if isinstance(rect, Circle):
+        delta = p-rect.center
+        d = float(np.linalg.norm(delta))
+        return d-rect.radius, delta/d if d else np.array([1.,0.])
     if rect.contains(p):
         distances = [p[0]-rect.xmin, rect.xmax-p[0], p[1]-rect.ymin, rect.ymax-p[1]]
         normals = np.array([[-1,0],[1,0],[0,-1],[0,1]], dtype=float)
@@ -209,10 +257,13 @@ def synchronized_distances(a: np.ndarray, b: np.ndarray) -> np.ndarray:
     return np.linalg.norm(q+tau[...,None]*w, axis=-1)
 
 
-def swept_rect_distances(path: np.ndarray, rect: Rectangle) -> np.ndarray:
+def swept_rect_distances(path: np.ndarray, rect: Obstacle) -> np.ndarray:
     """Vectorized exact segment/closed rectangle distance in 2D.
     Intersections use a slab test; disjoint distances attain at an endpoint or corner.
     """
+    if isinstance(rect, Circle):
+        centers = np.broadcast_to(rect.center, path.shape)
+        return np.maximum(0., synchronized_distances(path, centers)-rect.radius)
     a, b = path[:-1], path[1:]
     v = b-a
     lo = np.array([rect.xmin, rect.ymin]); hi = np.array([rect.xmax, rect.ymax])

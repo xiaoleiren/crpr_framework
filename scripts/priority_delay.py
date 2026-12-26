@@ -13,6 +13,7 @@ from src.geometry import Rectangle, time_align_paths, synchronized_distances
 from src.collision import swept_obstacle_collision
 from src.rrt_star import RRTStar
 from scripts.run_benchmark import _load_config
+from src.instances import obstacles_from_arrays
 
 def hold(path, length):
     return np.concatenate((path, np.repeat(path[-1:],length-len(path),axis=0)))
@@ -53,7 +54,7 @@ def main():
     cfg=_load_config(a.config)
     with np.load(a.instance,allow_pickle=False) as d:
         starts,goals=d["starts"],d["goals"]
-        env=Environment("priority_delay",*d["bounds"],[Rectangle(*r) for r in d["rectangles"]])
+        env=Environment("priority_delay",*d["bounds"],obstacles_from_arrays(dict(d)))
         radius,dt,vmax=float(d["radius"]),float(d["dt"]),float(d["v_max"])
     rng=np.random.default_rng(a.seed)
     paths=[]

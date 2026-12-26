@@ -30,6 +30,7 @@ class RRTStar:
         neighbor_radius: float,
         rng: np.random.Generator,
         deadline: float = float("inf"),
+        collision_oracle=None,
     ) -> None:
         self.env = env
         self.start = start.astype(float)
@@ -41,6 +42,7 @@ class RRTStar:
         self.neighbor_radius = neighbor_radius
         self.rng = rng
         self.deadline = deadline
+        self.collision_oracle = collision_oracle
         self.nodes: List[RRTNode] = [RRTNode(point=self.start.copy(), parent=-1, cost=0.0)]
 
     def sample(self) -> np.ndarray:
@@ -76,6 +78,8 @@ class RRTStar:
     def segment_is_free(self, a: np.ndarray, b: np.ndarray) -> bool:
         if not self.env.in_bounds(a, self.agent_radius) or not self.env.in_bounds(b, self.agent_radius):
             return False
+        if self.collision_oracle is not None:
+            return not self.collision_oracle.obstacle_collision(np.stack([a,b]))
         for rect in self.env.obstacles:
             if segment_to_rect_distance(a, b, rect) < self.agent_radius - 1e-12:
                 return False

@@ -13,6 +13,7 @@ from src.elite_manager import EliteManager, EliteMember
 from src.environment import Environment
 from src.geometry import compute_makespan, pairwise_sup_distance, time_align_paths, signed_rect_distance
 from src.validation import validate_trajectory
+from src.instances import instance_seed, sample_endpoints
 import math
 from src.kinematic import bidirectional_kinematic_projection
 from src.objective import (
@@ -64,11 +65,15 @@ class CRPR:
             self.env_name = env.__class__.__name__
 
         self.rng = np.random.default_rng(seed)
-        self.instance_seed = seed if instance_id is None else instance_id
+        self.instance_seed = instance_seed(env.name, n_agents, seed if instance_id is None else instance_id, cfg.map_profile)
+        self.oracle = None
+        if cfg.collision_backend == "fcl":
+            from src.fcl_backend import FCLOracle
+            self.oracle = FCLOracle(env,cfg.r_agent,self.deadline)
         if (starts is None) != (goals is None):
             raise ValueError("Supply both starts and goals")
         if starts is None:
-            self.starts, self.goals = env.sample_start_goal(n_agents, cfg.r_agent, self.instance_seed)
+            self.starts, self.goals = sample_endpoints(env,n_agents,cfg.r_agent,self.instance_seed,cfg.map_profile)
         else:
             self.starts, self.goals = np.asarray(starts, dtype=float).copy(), np.asarray(goals, dtype=float).copy()
             if any(a.shape != (n_agents, 2) or not np.isfinite(a).all() for a in (self.starts, self.goals)):
@@ -106,6 +111,7 @@ class CRPR:
                 neighbor_radius=self.cfg.rrt_neighbor_radius,
                 rng=self.rng,
                 deadline=self.deadline,
+                collision_oracle=self.oracle,
             )
             polylines.append(planner.plan())
         return polylines
@@ -200,6 +206,7 @@ class CRPR:
                 self.env,
                 self.cfg.r_agent,
                 self.collision_cache,
+                oracle=self.oracle,
             )
             self.collision_cache.active_pairs = colliding_pairs
             # Same lexicographic acceptance as Full; do not make No-Repair
@@ -215,6 +222,7 @@ class CRPR:
             self.env,
             self.cfg,
             cache=self.collision_cache,
+            oracle=self.oracle,
             deadline=self.deadline,
             goal_from=int(self.goal_from[target]),
         )
@@ -235,8 +243,11 @@ class CRPR:
             self.env,
             self.cfg.r_agent,
             self.collision_cache,
+            oracle=self.oracle,
         )
         self.collision_cache.active_pairs = colliding_pairs
+        self.initial_geometry_ok = bool(feasible)
+        self.initial_colliding_pairs = len(colliding_pairs)
 
         while not feasible and time.perf_counter() < self.deadline:
             outer_iterations += 1
@@ -310,6 +321,7 @@ class CRPR:
                         self.env,
                         self.cfg.r_agent,
                         self.collision_cache,
+                        oracle=self.oracle,
                     )
                     self.collision_cache.active_pairs = colliding_pairs
 
@@ -332,6 +344,7 @@ class CRPR:
                     self.env,
                     self.cfg.r_agent,
                     self.collision_cache,
+                    oracle=self.oracle,
                 )
                 self.collision_cache.active_pairs = colliding_pairs
 
@@ -346,7 +359,7 @@ class CRPR:
         total_soc = sum_of_costs(self.paths)
         makespan = compute_makespan(self.paths, self.goals, self.cfg.dt)
         elapsed_ms = (time.perf_counter()-self.start_clock)*1000
-        success = bool(validation["geometry_ok"] and validation["endpoint_ok"] and elapsed_ms <= self.cfg.timeout_s*1000)
+        success = bool(feasible and validation["geometry_ok"] and validation["endpoint_ok"] and elapsed_ms <= self.cfg.timeout_s*1000)
 
         return {
             "method": "CR-PR",
@@ -355,6 +368,11 @@ class CRPR:
             "success": success,
             "strict_success": success and validation["kinematic_ok"],
             "native_geometry_ok": bool(feasible),
+            "initial_geometry_ok": self.initial_geometry_ok,
+            "initial_colliding_pairs": self.initial_colliding_pairs,
+            "collision_backend": self.cfg.collision_backend,
+            "map_profile": self.cfg.map_profile,
+            **(self.oracle.metrics() if self.oracle else {}),
             "status": "success" if success else ("timeout" if elapsed_ms > self.cfg.timeout_s*1000 else "invalid"),
             "instance_seed": self.instance_seed,
             "ablation": self.cfg.ablation,

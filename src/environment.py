@@ -6,7 +6,7 @@ from typing import List, Tuple
 
 import numpy as np
 
-from src.geometry import Rectangle, point_to_rect_distance
+from src.geometry import Circle, Obstacle, Rectangle, point_to_rect_distance
 
 logger = logging.getLogger(__name__)
 
@@ -16,7 +16,7 @@ class Environment:
     name: str
     width: float
     height: float
-    obstacles: list[Rectangle]
+    obstacles: list[Obstacle]
 
     @property
     def bounds(self) -> tuple[float, float]:
@@ -26,7 +26,9 @@ class Environment:
         return (self.width, self.height)
 
     @classmethod
-    def build(cls, name: str) -> "Environment":
+    def build(cls, name: str, profile: str = "legacy") -> "Environment":
+        if profile not in {"legacy", "v39_reconstruction"}:
+            raise ValueError(f"Unknown map profile: {profile}")
         if name == "Narrow":
             bounds = (20.0, 5.0)
             obstacles = [
@@ -37,12 +39,13 @@ class Environment:
             ]
         elif name == "Office":
             bounds = (50.0, 50.0)
-            rects: List[Rectangle] = []
+            rects: List[Obstacle] = []
             rng = np.random.default_rng(123)
             for cx in np.linspace(6.0, 44.0, 5):
                 for cy in np.linspace(6.0, 44.0, 8):
                     radius = float(rng.uniform(0.3, 0.8))
-                    rects.append(Rectangle(cx - radius, cy - radius, cx + radius, cy + radius))
+                    rects.append(Circle(cx, cy, radius) if profile == "v39_reconstruction" else
+                                 Rectangle(cx - radius, cy - radius, cx + radius, cy + radius))
             obstacles = rects[:40]
         elif name in {"C.W.", "CW", "Warehouse"}:
             canonical_name = "Warehouse"
@@ -57,6 +60,17 @@ class Environment:
                 Rectangle(20.5, 4.0, 21.5, 16.0),
                 Rectangle(24.5, 4.0, 25.5, 16.0),
             ]
+            if profile == "v39_reconstruction":
+                # Reconstructed layout only: six 1.5 m aisles between
+                # seven shelf strips, connected by open end cross-aisles.
+                obstacles = [Rectangle(0., 0., 30., 1.),
+                             Rectangle(0., 19., 30., 20.)]
+                centers = np.linspace(3., 27., 6)
+                left = 0.
+                for center in centers:
+                    obstacles.append(Rectangle(left, 4., center-.75, 16.))
+                    left = center+.75
+                obstacles.append(Rectangle(left, 4., 30., 16.))
             name = canonical_name
         else:
             raise ValueError(f"Unknown environment: {name}")
@@ -145,20 +159,22 @@ class Environment:
         radius: float,
         seed: int,
         min_goal_distance: float = 2.0,
+        min_pair_distance: float | None = None,
     ) -> Tuple[np.ndarray, np.ndarray]:
         rng = np.random.default_rng(seed)
+        separation = 2.2 * radius if min_pair_distance is None else min_pair_distance
 
         starts = self.sample_free_points(
             n=n,
             radius=radius,
             rng=rng,
-            min_pair_distance=2.2 * radius,
+            min_pair_distance=separation,
         )
         goals = self.sample_free_points(
             n=n,
             radius=radius,
             rng=rng,
-            min_pair_distance=2.2 * radius,
+            min_pair_distance=separation,
         )
 
         for i in range(n):
@@ -171,7 +187,7 @@ class Environment:
                     rng=rng,
                     min_pair_distance=0.0,
                 )[0]
-                if all(j == i or np.linalg.norm(proposal-goals[j]) >= 2.2*radius for j in range(n)):
+                if all(j == i or np.linalg.norm(proposal-goals[j]) >= separation for j in range(n)):
                     goals[i] = proposal
 
             if np.linalg.norm(starts[i] - goals[i]) < min_goal_distance:

@@ -15,7 +15,7 @@ import pandas as pd
 from src.config import CRPRConfig
 from src.cr_pr import CRPR
 from src.environment import Environment
-from src.instances import load_instance, environment_from_instance
+from src.instances import load_instance, environment_from_instance, obstacle_arrays
 from src.experiment_stats import save_experiment_statistics
 
 
@@ -90,27 +90,37 @@ def _run_single(
     cfg = CRPRConfig.from_mapping(cfg_payload)
 
     case = load_instance(cfg_dict["_instance_file"]) if cfg_dict.get("_instance_file") else None
-    env = environment_from_instance(case) if case is not None else Environment.build(env_name)
+    env = environment_from_instance(case) if case is not None else Environment.build(env_name, cfg.map_profile)
     if case is not None:
+        if str(case.get("map_profile", "legacy")) != cfg.map_profile:
+            raise ValueError("Instance map profile mismatch")
         expected = (env_name,n_agents,instance_id)
         if (case["env_name"],len(case["starts"]),case["instance_id"]) != expected:
             raise ValueError("Instance identity mismatch")
         for field, value in (("dt",cfg.dt),("radius",cfg.r_agent),("v_max",cfg.v_max),("a_max",cfg.a_max)):
             if float(case[field]) != value:
                 raise ValueError(f"Instance parameter mismatch: {field}")
+    if cfg.collision_backend == "fcl":
+        from src.fcl_backend import require_fcl, fcl_version
+        require_fcl()  # Missing dependency is a configuration error, not solver failure.
+        backend_meta = {"fcl_version":fcl_version()}
+    else:
+        backend_meta = {}
     started = time.perf_counter()
+    solver = None
     try:
         solver = CRPR(env=env,n_agents=n_agents,cfg=cfg,seed=seed,instance_id=instance_id,
                       **({"starts":case["starts"],"goals":case["goals"]} if case is not None else {}))
         result = dict(solver.run())
+        result["warm_start_hash"] = hashlib.sha256(solver.initial_paths.tobytes()).hexdigest()
         artifact_dir = cfg_dict.get("_artifact_dir")
         if artifact_dir:
             folder = Path(artifact_dir)
             folder.mkdir(parents=True,exist_ok=True)
-            run_id = f"{env_name}_N{n_agents}_i{instance_id}_s{seed}_{cfg.ablation}"
+            run_id = f"{env_name}_N{n_agents}_i{instance_id}_s{seed}_{cfg.ablation}_{cfg.collision_backend}"
             np.savez_compressed(folder/f"{run_id}.npz",starts=solver.starts,goals=solver.goals,
                 warm_start=solver.initial_paths,paths=solver.paths,dt=cfg.dt,radius=cfg.r_agent,
-                bounds=env.bounds,rectangles=np.array([[r.xmin,r.ymin,r.xmax,r.ymax] for r in env.obstacles]))
+                bounds=env.bounds,**obstacle_arrays(env))
             (folder/f"{run_id}_events.json").write_text(json.dumps(solver.events))
             result["trajectory_file"] = str(folder/f"{run_id}.npz")
             result["instance_hash"] = hashlib.sha256(solver.starts.tobytes()+solver.goals.tobytes()).hexdigest()
@@ -120,11 +130,29 @@ def _run_single(
         return result
     except (TimeoutError, RuntimeError) as exc:
         ms = (time.perf_counter()-started)*1000
+        from src.fcl_backend import FCLDisagreement
+        timeout = isinstance(exc, TimeoutError) or ms > cfg.timeout_s*1000
+        status = ("oracle_disagreement" if isinstance(exc,FCLDisagreement) else
+                  "timeout" if timeout else
+                  "initialization_failure" if solver is None else "solver_failure")
+        init_ms = solver.initialization_ms if solver is not None else ms
+        details = dict(backend_meta)
+        if solver is not None:
+            details.update(initial_geometry_ok=getattr(solver,"initial_geometry_ok",None),
+                           initial_colliding_pairs=getattr(solver,"initial_colliding_pairs",None),
+                           warm_start_soc=solver.initial_soc,
+                           straight_line_soc_lb=solver.initial_soc_lb,
+                           warm_start_hash=hashlib.sha256(solver.initial_paths.tobytes()).hexdigest(),
+                           candidate_count=len(solver.events),
+                           accepted_candidates=sum(e["accepted"] for e in solver.events))
+            if solver.oracle is not None:
+                details.update(solver.oracle.metrics())
         return dict(method="CR-PR",env_name=env_name,n_agents=n_agents,instance_id=instance_id,
-            seed=seed,ablation=cfg.ablation,success=False,strict_success=False,
-            status="timeout" if isinstance(exc,TimeoutError) or ms>cfg.timeout_s*1000 else "initialization_failure",
-            instance_hash=case["instance_hash"] if case is not None else None,
-            error=str(exc),t_init_ms=ms,t_res_ms=0.0,t_e2e_ms=ms,soc_ratio=float("nan"),makespan=float("nan"))
+            seed=seed,ablation=cfg.ablation,collision_backend=cfg.collision_backend,map_profile=cfg.map_profile,
+            success=False,strict_success=False,status=status,
+            instance_hash=case["instance_hash"] if case is not None else None, **details,
+            error=str(exc),t_init_ms=init_ms,t_res_ms=max(0.,ms-init_ms),t_e2e_ms=ms,
+            soc_ratio=float("nan"),makespan=float("nan"))
 
 
 def build_argument_parser() -> argparse.ArgumentParser:
@@ -248,7 +276,9 @@ def main() -> None:
         "platform": platform.platform(),
         "python": platform.python_version(),
         "numpy": np.__version__,
-        "implementation": "signed-synchronized-disc-v1",
+        "implementation": "crpr-swept-backend-v2",
+        "collision_backend": cfg_dict.get("collision_backend","analytic"),
+        "map_profile": cfg_dict.get("map_profile","legacy"),
         "envs": env_names,
         "n_agents": agent_counts,
         "instances": int(args.instances),

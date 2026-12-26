@@ -71,7 +71,12 @@ def swept_feasible(
     env: Environment,
     radius: float,
     cache: Optional[CollisionCache] = None,
+    oracle=None,
 ) -> Tuple[bool, Set[Pair]]:
+    if oracle is not None:
+        if oracle.env is not env or oracle.radius != radius:
+            raise ValueError("FCL oracle geometry does not match query")
+        return oracle.feasible(paths)
     if (paths.ndim != 3 or paths.shape[0] == 0 or paths.shape[1] < 2
             or paths.shape[2] != 2 or not np.isfinite(paths).all() or radius <= 0):
         return False, set()

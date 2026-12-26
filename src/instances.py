@@ -4,26 +4,50 @@ import hashlib
 from pathlib import Path
 import numpy as np
 from src.environment import Environment
-from src.geometry import Rectangle
+from src.geometry import Circle, Rectangle
 
 FIELDS = ("starts", "goals", "bounds", "rectangles", "radius", "dt", "v_max", "a_max")
 
 def instance_hash(data):
     h = hashlib.sha256()
-    for name in FIELDS:
+    for name in (*FIELDS, *(("circles",) if "circles" in data else ())):
         a = np.ascontiguousarray(data[name], dtype="<f8")
         h.update(name.encode() + b"\0")
         h.update(str(a.shape).encode() + b"\0")
         h.update(a.tobytes())
     return h.hexdigest()
 
+def instance_seed(env_name, n_agents, instance_id, profile):
+    if profile == "legacy":
+        return instance_id
+    map_id = {"Narrow": 0, "Office": 1, "Warehouse": 2}[env_name]
+    return int(np.random.SeedSequence([42, map_id, n_agents, instance_id]).generate_state(1)[0])
+
+def sample_endpoints(env, n_agents, radius, seed, profile):
+    if profile == "v39_reconstruction":
+        return env.sample_start_goal(n_agents, radius, seed,
+                                     min_goal_distance=0., min_pair_distance=2*radius)
+    return env.sample_start_goal(n_agents, radius, seed)
+
+def obstacle_arrays(env):
+    rectangles = np.array([[r.xmin,r.ymin,r.xmax,r.ymax] for r in env.obstacles
+                           if isinstance(r, Rectangle)]).reshape(-1,4)
+    circles = np.array([[r.cx,r.cy,r.radius] for r in env.obstacles
+                        if isinstance(r, Circle)]).reshape(-1,3)
+    return dict(rectangles=rectangles, **({"circles": circles} if len(circles) else {}))
+
+def obstacles_from_arrays(data):
+    return [Rectangle(*r) for r in data["rectangles"]] + [Circle(*r) for r in data.get("circles", [])]
+
 def make_instance(path, env_name, n_agents, instance_id, cfg):
-    env = Environment.build(env_name)
-    starts, goals = env.sample_start_goal(n_agents, cfg["r_agent"], instance_id)
+    profile = cfg.get("map_profile", "legacy")
+    env = Environment.build(env_name, profile)
+    seed = instance_seed(env.name, n_agents, instance_id, profile)
+    starts, goals = sample_endpoints(env, n_agents, cfg["r_agent"], seed, profile)
     data = dict(starts=starts, goals=goals, bounds=env.bounds,
-        rectangles=np.array([[r.xmin,r.ymin,r.xmax,r.ymax] for r in env.obstacles]).reshape(-1,4),
+        **obstacle_arrays(env),
         radius=cfg["r_agent"], dt=cfg["dt"], v_max=cfg["v_max"], a_max=cfg["a_max"],
-        env_name=env.name, instance_id=instance_id)
+        env_name=env.name, instance_id=instance_id, map_profile=profile, instance_seed=seed)
     data["instance_hash"] = instance_hash(data)
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -42,13 +66,15 @@ def load_instance(path):
     starts, goals = data["starts"], data["goals"]
     if starts.ndim != 2 or starts.shape[1] != 2 or starts.shape != goals.shape:
         raise ValueError("Invalid endpoint arrays")
-    if any(not np.isfinite(data[k]).all() for k in FIELDS):
+    if any(not np.isfinite(data[k]).all() for k in (*FIELDS, *(("circles",) if "circles" in data else ()))):
         raise ValueError("Nonfinite geometry")
     if any(float(data[k]) <= 0 for k in ("radius","dt","v_max","a_max")):
         raise ValueError("Invalid physical parameters")
+    if "circles" in data and (data["circles"].ndim != 2 or data["circles"].shape[1] != 3 or np.any(data["circles"][:,2] <= 0)):
+        raise ValueError("Invalid circle geometry")
     data.update(env_name=str(data["env_name"]), instance_id=int(data["instance_id"]),
                 instance_hash=str(data["instance_hash"]))
     return data
 
 def environment_from_instance(data):
-    return Environment(data["env_name"], *data["bounds"], [Rectangle(*r) for r in data["rectangles"]])
+    return Environment(data["env_name"], *data["bounds"], obstacles_from_arrays(data))

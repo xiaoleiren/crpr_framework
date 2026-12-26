@@ -42,7 +42,7 @@ def main() -> None:
     cfg_data["timeout_s"] = args.timeout_ms / 1000.0
     cfg = CRPRConfig.from_mapping(cfg_data)
 
-    env = Environment.build(args.env)
+    env = Environment.build(args.env,cfg.map_profile)
 
     results: list[dict] = []
     for instance_id in range(args.instances):

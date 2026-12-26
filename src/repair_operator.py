@@ -106,6 +106,7 @@ def repair_l_beta(
     cache: Optional[CollisionCache] = None,
     deadline: float = float("inf"),
     goal_from: int | None = None,
+    oracle=None,
 ) -> RepairResult:
     trajectory = candidate.copy()
     hold = len(trajectory)-1 if goal_from is None else goal_from
@@ -138,7 +139,7 @@ def repair_l_beta(
 
         trial = current_paths.copy()
         trial[target] = displaced
-        feasible, _ = swept_feasible(trial, env, cfg.r_agent, cache)
+        feasible, _ = swept_feasible(trial, env, cfg.r_agent, cache, oracle=oracle)
         phi = max(0.,base_phi-base_local+local_conflict_contribution(trial,target,env,cfg.r_agent,cfg.dt))
         phi_history.append(phi)
 

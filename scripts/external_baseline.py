@@ -16,14 +16,14 @@ from src.validation import validate_trajectory
 from src.config import CRPRConfig
 from scripts.run_benchmark import DEFAULT_CONFIG
 import hashlib
-from src.instances import load_instance
+from src.instances import load_instance, obstacles_from_arrays, obstacle_arrays
 
 def run_external(instance, command, method, timeout_s, seed, trajectory_out=None):
     instance=Path(instance).resolve()
     with np.load(instance,allow_pickle=False) as data:
         starts=data['starts']; goals=data['goals']; bounds=data['bounds']
         radius=float(data['radius']); dt=float(data['dt'])
-        rectangles=[Rectangle(*r) for r in data['rectangles']]
+        rectangles=obstacles_from_arrays(dict(data))
         frozen = "instance_hash" in data.files
         vmax = float(data["v_max"]) if "v_max" in data.files else DEFAULT_CONFIG["v_max"]
         amax = float(data["a_max"]) if "a_max" in data.files else DEFAULT_CONFIG["a_max"]
@@ -39,7 +39,7 @@ def run_external(instance, command, method, timeout_s, seed, trajectory_out=None
         # Supply identical raw geometry ONLY: no solution/warm-start leakage to whole planners.
         raw=Path(tmp)/'instance.npz'; output=Path(tmp)/'solution.npz'
         np.savez(raw,starts=starts,goals=goals,bounds=bounds,radius=radius,dt=dt,
-                 rectangles=np.array([[r.xmin,r.ymin,r.xmax,r.ymax] for r in rectangles]).reshape(-1,4),v_max=vmax,a_max=amax)
+                 **obstacle_arrays(env),v_max=vmax,a_max=amax)
         t=time.perf_counter()
         try:
             process=subprocess.run([*command,'--instance',str(raw),'--output',str(output),

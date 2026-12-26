@@ -340,3 +340,20 @@ and executable are recovered. Run the test and pilot commands before scaling.
 ## SWEVO revision experiment workflow
 
 See [SWEVO_REVISION.md](SWEVO_REVISION.md) for the staged experiment design, limitations, frozen instances and resumable runner. See [TEST_REPORT.md](TEST_REPORT.md) for verified checks.
+
+## Native FCL backend and v39 reconstruction
+
+An optional compiled `python-fcl==0.7.0.8` swept-volume backend is now available.
+It uses synchronized relative-motion capsules and true circular Office
+obstacles in the separately named v39-reconstruction map profile. The default
+analytic configuration and historical results are unchanged.
+
+```bash
+python -m pip install -r requirements-fcl.txt
+python -m scripts.fcl_reproduction run --profile smoke --save-trajectories
+python -m scripts.fcl_reproduction run --profile pilot
+```
+
+See [FCL_REPRODUCTION.md](FCL_REPRODUCTION.md) for the primitive semantics,
+v39 differences, reproducibility protocol and pilot gate. The original v39
+binary and raw experiment logs have not been recovered.
