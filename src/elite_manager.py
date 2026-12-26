@@ -60,6 +60,8 @@ class EliteManager:
 
         redundant_idx = int(np.argmin([self.mean_diversity_without(i) for i in range(len(self.members))]))
         redundant_member = self.members[redundant_idx]
+        # Frozen neighbours have changed; compare scores in the current context.
+        redundant_member.score = local_score(redundant_member.trajectory, paths, target, env, radius, dt)
         candidate_diversity = self.mean_diversity_to_others(candidate, exclude_index=redundant_idx)
         redundant_diversity = self.mean_diversity_without(redundant_idx)
         if candidate_diversity > redundant_diversity and (

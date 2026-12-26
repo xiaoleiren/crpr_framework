@@ -66,7 +66,12 @@ def prepare_experiment_dataframe(
 
     out = df.copy()
 
-    out["success"] = out["success"].astype(bool)
+    # bool("False") is True; validate CSV values instead of coercing strings.
+    mapping = {"true":True,"false":False,"1":True,"0":False}
+    normalized=out["success"].astype(str).str.lower().map(mapping)
+    if normalized.isna().any():
+        raise ValueError("Invalid success flag")
+    out["success"]=normalized.astype(bool)
     out["t_res_ms"] = pd.to_numeric(out["t_res_ms"], errors="raise").astype(float)
     out["t_e2e_ms"] = pd.to_numeric(out["t_e2e_ms"], errors="raise").astype(float)
     out["soc_ratio"] = pd.to_numeric(out["soc_ratio"], errors="raise").astype(float)

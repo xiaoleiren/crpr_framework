@@ -146,7 +146,7 @@ def test_compute_phi_penalizes_boundary_proximity_via_obstacle_term_extension() 
 
     near_wall = np.array(
         [
-            [[0.32, 2.5], [0.32, 2.5], [0.32, 2.5]],
+            [[0.28, 2.5], [0.28, 2.5], [0.28, 2.5]],
         ],
         dtype=float,
     )
@@ -157,7 +157,7 @@ def test_compute_phi_penalizes_boundary_proximity_via_obstacle_term_extension() 
         dtype=float,
     )
 
-    # Requires the objective/environment stack from the final repaired version.
+    # The centre violates the radius margin; safe proximity is not penalized.
     assert compute_phi(near_wall, env, radius, dt) > compute_phi(centered, env, radius, dt)
 
 

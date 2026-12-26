@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import numpy as np
+from math import hypot
 
 from src.config import CRPRConfig
 
@@ -48,39 +49,38 @@ def bidirectional_kinematic_projection(
     if len(out) <= 2:
         return out
 
-    # Forward pass: enforce velocity bounds.
-    velocities = np.zeros((len(out) - 1, out.shape[1]), dtype=float)
-    for k in range(len(out) - 1):
-        v_k = (out[k + 1] - out[k]) / cfg.dt
-        v_k_clipped = radial_clip(v_k, cfg.v_max, cfg.epsilon)
-        velocities[k] = v_k_clipped
-        if k + 1 < len(out) - 1:
-            out[k + 1] = out[k] + v_k_clipped * cfg.dt
-
-    # Re-pin goal before backward pass.
-    out[0] = start.copy()
-    out[-1] = goal.copy()
-
-    # Backward pass: enforce acceleration bounds.
-    # We propagate corrections backward through the interior velocities.
-    for k in range(len(velocities) - 1, 0, -1):
-        a_k = (velocities[k] - velocities[k - 1]) / cfg.dt
-        a_k_clipped = radial_clip(a_k, cfg.a_max, cfg.epsilon)
-        velocities[k] = velocities[k - 1] + a_k_clipped * cfg.dt
-
-    # Reconstruct interior points from corrected velocities, preserving both ends as much as possible.
-    recon = np.zeros_like(out)
-    recon[0] = start.copy()
-    for k in range(len(velocities)):
-        recon[k + 1] = recon[k] + velocities[k] * cfg.dt
-
-    # Blend reconstruction with fixed goal by linearly distributing endpoint drift.
-    drift = goal - recon[-1]
-    if len(recon) > 1:
-        for k in range(len(recon)):
-            alpha = k / (len(recon) - 1)
-            recon[k] = recon[k] + alpha * drift
-
+    # Scalar inner loop avoids allocating an array for every waypoint.
+    velocities = np.empty((len(out)-1,2),dtype=float)
+    for k in range(len(out)-1):
+        vx=(out[k+1,0]-out[k,0])/cfg.dt
+        vy=(out[k+1,1]-out[k,1])/cfg.dt
+        scale=min(1.,cfg.v_max/max(hypot(vx,vy),1e-12))
+        vx*=scale; vy*=scale
+        velocities[k]=(vx,vy)
+        if k+1<len(out)-1:
+            out[k+1]=(out[k,0]+vx*cfg.dt,out[k,1]+vy*cfg.dt)
+    for k in range(len(velocities)-1,0,-1):
+        ax=(velocities[k,0]-velocities[k-1,0])/cfg.dt
+        ay=(velocities[k,1]-velocities[k-1,1])/cfg.dt
+        scale=min(1.,cfg.a_max/max(hypot(ax,ay),1e-12))
+        velocities[k]=velocities[k-1]+np.array([ax*scale,ay*scale])*cfg.dt
+    recon=np.vstack([start,start+np.cumsum(velocities,axis=0)*cfg.dt])
+    recon += np.linspace(0.,1.,len(recon))[:,None]*(goal-recon[-1])
     recon[0] = start.copy()
     recon[-1] = goal.copy()
+    # Endpoint correction can reintroduce speed violations. Blend toward
+    # the constant-velocity segment only when necessary and when the fixed
+    # horizon admits that segment. Collision feasibility is checked separately.
+    if not kinematics_within_limits(recon, cfg):
+        straight = np.linspace(start, goal, len(recon))
+        if kinematics_within_limits(straight, cfg):
+            lo, hi = 0.0, 1.0
+            for _ in range(32):
+                mid = (lo + hi) / 2
+                candidate = straight + mid * (recon - straight)
+                if kinematics_within_limits(candidate, cfg):
+                    lo = mid
+                else:
+                    hi = mid
+            recon = straight + lo * (recon - straight)
     return recon

@@ -169,8 +169,64 @@ def compute_makespan(aligned_paths: np.ndarray, goals: np.ndarray, dt: float, at
     for i in range(aligned_paths.shape[0]):
         reached = np.linalg.norm(aligned_paths[i] - goals[i], axis=1) <= atol
         if np.any(reached):
-            first_idx = int(np.argmax(reached))
+            not_reached = np.flatnonzero(~reached)
+            first_idx = min(int(not_reached[-1])+1,len(reached)-1) if len(not_reached) else 0
             last_arrival = max(last_arrival, first_idx * dt)
         else:
             last_arrival = max(last_arrival, (aligned_paths.shape[1] - 1) * dt)
     return float(last_arrival)
+
+
+def signed_rect_distance(points: np.ndarray, rect: Rectangle) -> np.ndarray:
+    """Signed Euclidean distance (metres), negative inside an axis-aligned box."""
+    p = np.asarray(points)
+    lo = np.array([rect.xmin, rect.ymin])
+    hi = np.array([rect.xmax, rect.ymax])
+    outside = np.maximum(np.maximum(lo - p, p - hi), 0.0)
+    inside = np.min(np.minimum(p - lo, hi - p), axis=-1)
+    return np.linalg.norm(outside, axis=-1) - np.maximum(inside, 0.0)
+
+
+def rect_escape(point: np.ndarray, rect: Rectangle) -> tuple[float, np.ndarray]:
+    """Signed clearance and unit outward normal, deterministic tie resolution."""
+    p = np.asarray(point, dtype=float)
+    if rect.contains(p):
+        distances = [p[0]-rect.xmin, rect.xmax-p[0], p[1]-rect.ymin, rect.ymax-p[1]]
+        normals = np.array([[-1,0],[1,0],[0,-1],[0,1]], dtype=float)
+        i = int(np.argmin(distances))
+        return -float(distances[i]), normals[i]
+    delta = p - rect.nearest_point(p)
+    d = float(np.linalg.norm(delta))
+    return d, delta/d
+
+
+def synchronized_distances(a: np.ndarray, b: np.ndarray) -> np.ndarray:
+    """Minimum centre distance at the SAME interpolated time in each interval."""
+    q = a[..., :-1, :] - b[..., :-1, :]
+    w = np.diff(a, axis=-2) - np.diff(b, axis=-2)
+    ww = np.sum(w*w, axis=-1)
+    tau = np.clip(np.divide(-np.sum(q*w, axis=-1), ww, out=np.zeros_like(ww), where=ww>0), 0, 1)
+    return np.linalg.norm(q+tau[...,None]*w, axis=-1)
+
+
+def swept_rect_distances(path: np.ndarray, rect: Rectangle) -> np.ndarray:
+    """Vectorized exact segment/closed rectangle distance in 2D.
+    Intersections use a slab test; disjoint distances attain at an endpoint or corner.
+    """
+    a, b = path[:-1], path[1:]
+    v = b-a
+    lo = np.array([rect.xmin, rect.ymin]); hi = np.array([rect.xmax, rect.ymax])
+    nonzero = v != 0
+    t0 = np.divide(lo-a,v,out=np.full_like(v,-np.inf),where=nonzero)
+    t1 = np.divide(hi-a,v,out=np.full_like(v,np.inf),where=nonzero)
+    enter = np.maximum(np.max(np.minimum(t0,t1),axis=1),0.0)
+    leave = np.minimum(np.min(np.maximum(t0,t1),axis=1),1.0)
+    parallel_out = np.any((~nonzero)&((a<lo)|(a>hi)),axis=1)
+    hit = (enter<=leave)&~parallel_out
+    d = np.minimum(np.maximum(signed_rect_distance(a,rect),0),np.maximum(signed_rect_distance(b,rect),0))
+    vv = np.sum(v*v,axis=1)
+    for corner in ([lo[0],lo[1]],[lo[0],hi[1]],[hi[0],lo[1]],[hi[0],hi[1]]):
+        q = np.asarray(corner)-a
+        t = np.clip(np.divide(np.sum(q*v,axis=1),vv,out=np.zeros_like(vv),where=vv>0),0,1)
+        d = np.minimum(d,np.linalg.norm(q-t[:,None]*v,axis=1))
+    return np.where(hit,0.0,d)

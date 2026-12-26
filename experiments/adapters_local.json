@@ -1,0 +1,6 @@
+{
+  "priority_delay": {
+    "command": ["python", "-m", "scripts.priority_delay", "--config", "config.yaml"],
+    "deterministic": false
+  }
+}

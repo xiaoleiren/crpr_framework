@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from typing import List
 
 import numpy as np
+import time
 
 from src.environment import Environment
 from src.geometry import segment_to_rect_distance
@@ -28,6 +29,7 @@ class RRTStar:
         goal_bias: float,
         neighbor_radius: float,
         rng: np.random.Generator,
+        deadline: float = float("inf"),
     ) -> None:
         self.env = env
         self.start = start.astype(float)
@@ -38,6 +40,7 @@ class RRTStar:
         self.goal_bias = goal_bias
         self.neighbor_radius = neighbor_radius
         self.rng = rng
+        self.deadline = deadline
         self.nodes: List[RRTNode] = [RRTNode(point=self.start.copy(), parent=-1, cost=0.0)]
 
     def sample(self) -> np.ndarray:
@@ -116,6 +119,8 @@ class RRTStar:
             return np.vstack([self.start, self.goal])
 
         for _ in range(self.max_iter):
+            if time.perf_counter() >= self.deadline:
+                raise TimeoutError("RRT initialization exceeded end-to-end budget")
             x_rand = self.sample()
             nearest_idx = self.nearest_index(x_rand)
             x_new = self.steer(self.nodes[nearest_idx].point, x_rand)

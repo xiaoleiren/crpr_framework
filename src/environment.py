@@ -165,12 +165,14 @@ class Environment:
             attempt = 0
             while np.linalg.norm(starts[i] - goals[i]) < min_goal_distance and attempt < 1_000:
                 attempt += 1
-                goals[i] = self.sample_free_points(
+                proposal = self.sample_free_points(
                     n=1,
                     radius=radius,
                     rng=rng,
                     min_pair_distance=0.0,
                 )[0]
+                if all(j == i or np.linalg.norm(proposal-goals[j]) >= 2.2*radius for j in range(n)):
+                    goals[i] = proposal
 
             if np.linalg.norm(starts[i] - goals[i]) < min_goal_distance:
                 raise RuntimeError("Could not sample sufficiently separated start/goal pair.")

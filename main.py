@@ -13,6 +13,7 @@ from src.cr_pr import CRPR
 from src.environment import Environment
 from src.experiment_stats import save_experiment_statistics
 from src.metrics import save_run_statistics
+from scripts.run_benchmark import _run_single
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s | %(message)s")
 logger = logging.getLogger("cr_pr")
@@ -38,6 +39,7 @@ def main() -> None:
     output_dir.mkdir(parents=True, exist_ok=True)
 
     cfg_data = yaml.safe_load(config_path.read_text(encoding="utf-8"))
+    cfg_data["timeout_s"] = args.timeout_ms / 1000.0
     cfg = CRPRConfig.from_mapping(cfg_data)
 
     env = Environment.build(args.env)
@@ -45,14 +47,8 @@ def main() -> None:
     results: list[dict] = []
     for instance_id in range(args.instances):
         for seed in range(args.seeds):
-            solver = CRPR(
-                env=env,
-                n_agents=args.n_agents,
-                cfg=cfg,
-                seed=seed,
-                instance_id=instance_id,
-            )
-            result = solver.run()
+            result = _run_single(env.name,args.n_agents,instance_id,seed,
+                                 {**cfg_data,"_artifact_dir":str(output_dir/"trajectories")})
             results.append(result)
 
             logger.info(

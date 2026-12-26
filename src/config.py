@@ -62,5 +62,5 @@ class CRPRConfig:
             raise ValueError("init_noise_sigma cannot be negative.")
         if self.cache_refresh_every < 1:
             raise ValueError("cache_refresh_every must be >= 1.")
-        if self.ablation not in {"full", "no_relink", "no_repair"}:
-            raise ValueError("ablation must be one of: full, no_relink, no_repair.")
+        if self.ablation not in {"full", "no_relink", "no_repair", "random_matched", "random_single", "subset_repair"}:
+            raise ValueError("ablation must be one of: full, no_relink, no_repair, random_matched, random_single, subset_repair.")

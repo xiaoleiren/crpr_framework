@@ -9,12 +9,16 @@ import numpy as np
 
 from src.collision import CollisionCache, swept_feasible
 from src.config import CRPRConfig
-from src.elite_manager import EliteManager
+from src.elite_manager import EliteManager, EliteMember
 from src.environment import Environment
-from src.geometry import compute_makespan, pairwise_sup_distance, time_align_paths
+from src.geometry import compute_makespan, pairwise_sup_distance, time_align_paths, signed_rect_distance
+from src.validation import validate_trajectory
+import math
 from src.kinematic import bidirectional_kinematic_projection
 from src.objective import (
     compute_phi,
+    LexicographicScore,
+    local_conflict_contribution,
     global_score,
     lexicographically_better,
     select_target_agent,
@@ -43,7 +47,11 @@ class CRPR:
         cfg: CRPRConfig,
         seed: int = 0,
         instance_id: int | None = None,
+        starts: np.ndarray | None = None,
+        goals: np.ndarray | None = None,
     ) -> None:
+        self.start_clock = time.perf_counter()
+        self.deadline = self.start_clock + cfg.timeout_s
         self.env = env
         self.n_agents = n_agents
         self.cfg = cfg
@@ -56,17 +64,32 @@ class CRPR:
             self.env_name = env.__class__.__name__
 
         self.rng = np.random.default_rng(seed)
-        self.starts, self.goals = env.sample_start_goal(n_agents, cfg.r_agent, seed)
+        self.instance_seed = seed if instance_id is None else instance_id
+        if (starts is None) != (goals is None):
+            raise ValueError("Supply both starts and goals")
+        if starts is None:
+            self.starts, self.goals = env.sample_start_goal(n_agents, cfg.r_agent, self.instance_seed)
+        else:
+            self.starts, self.goals = np.asarray(starts, dtype=float).copy(), np.asarray(goals, dtype=float).copy()
+            if any(a.shape != (n_agents, 2) or not np.isfinite(a).all() for a in (self.starts, self.goals)):
+                raise ValueError("Invalid start/goal arrays")
+        # Independent random streams: fixed geometry within each instance; separate solver seeds.
 
         init_start = time.perf_counter()
         polylines = self._plan_independent_paths()
         self.paths, self.arrival_times, self.t_max = time_align_paths(polylines, cfg.dt, cfg.v_max)
         self.initial_paths = self.paths.copy()
-        self.initial_soc_lb = sum_of_costs(self.initial_paths)
-        self.initialization_ms = (time.perf_counter() - init_start) * 1000.0
+        # The planning model holds each initial arrival suffix fixed at its goal.
+        self.goal_from = np.array([np.flatnonzero(np.linalg.norm(p-g,axis=1)>1e-9)[-1]+1
+            if np.any(np.linalg.norm(p-g,axis=1)>1e-9) else 0 for p,g in zip(self.paths,self.goals)])
+        self.initial_soc = sum_of_costs(self.initial_paths)
+        self.initial_soc_lb = float(np.linalg.norm(self.starts-self.goals,axis=1).sum())
+        self.rrt_ms = (time.perf_counter() - init_start) * 1000.0
 
         self.elites = [EliteManager(cfg.elite_max) for _ in range(n_agents)]
         self._initialize_elites()
+        self.initialization_ms = (time.perf_counter()-self.start_clock)*1000
+        self.events = []
         self.collision_cache = CollisionCache(active_pairs=set(), refresh_every=cfg.cache_refresh_every)
 
     def _plan_independent_paths(self) -> List[np.ndarray]:
@@ -82,27 +105,37 @@ class CRPR:
                 goal_bias=self.cfg.rrt_goal_bias,
                 neighbor_radius=self.cfg.rrt_neighbor_radius,
                 rng=self.rng,
+                deadline=self.deadline,
             )
             polylines.append(planner.plan())
         return polylines
 
-    def _initialize_elites(self) -> None:
+    def _initialize_elites(self):
+        # Populate reference sets lazily on first target selection. This keeps
+        # the same archive capacity/noise scheme and charges all work to e2e.
         for i in range(self.n_agents):
-            self.elites[i].insert(self.paths[i], i, self.paths, self.env, self.cfg.r_agent, self.cfg.dt)
-            for _ in range(self.cfg.elite_max - 1):
-                noisy = self.paths[i].copy()
-                if noisy.shape[0] > 2:
-                    noise = self.rng.normal(0.0, self.cfg.init_noise_sigma, size=noisy[1:-1].shape)
-                    noisy[1:-1] += noise
-                projected = bidirectional_kinematic_projection(noisy, self.starts[i], self.goals[i], self.cfg)
-                self.elites[i].insert(projected, i, self.paths, self.env, self.cfg.r_agent, self.cfg.dt)
+            self.elites[i].members.append(EliteMember(self.paths[i].copy(),LexicographicScore(0.,0.)))
+
+    def _populate_target_archive(self,i):
+        if len(self.elites[i])>1:
+            return
+        rng=np.random.default_rng(np.random.SeedSequence([self.seed,i,71]))
+        for _ in range(self.cfg.elite_max-1):
+            if time.perf_counter()>=self.deadline:
+                return
+            noisy=self.initial_paths[i].copy()
+            noisy[1:-1]+=rng.normal(0.,self.cfg.init_noise_sigma,size=noisy[1:-1].shape)
+            projected=bidirectional_kinematic_projection(noisy,self.starts[i],self.goals[i],self.cfg)
+            projected[self.goal_from[i]:]=self.goals[i]
+            # Score computed in current context at replacement, not cached.
+            self.elites[i].members.append(EliteMember(projected,LexicographicScore(0.,0.)))
 
     def _minimum_waypoint_clearance(self, path: np.ndarray) -> float:
         clearance = np.inf
         for point in path:
             if self.env.obstacles:
                 obs_clearance = min(
-                    np.linalg.norm(point - rect.nearest_point(point)) - self.cfg.r_agent
+                    float(signed_rect_distance(point,rect)) - self.cfg.r_agent
                     for rect in self.env.obstacles
                 )
             else:
@@ -126,25 +159,22 @@ class CRPR:
         """
         min_clearance = np.inf
         for alpha in self._alpha_schedule():
-            candidate = (1.0 - alpha) * init_path + alpha * guide_path
-            min_clearance = min(min_clearance, self._minimum_waypoint_clearance(candidate))
+            if time.perf_counter() >= self.deadline:
+                return -np.inf
+            candidate = (1-alpha)*init_path+alpha*guide_path
+            boundary = np.min(np.minimum(candidate,np.asarray(self.env.bounds)-candidate))-self.cfg.r_agent
+            obstacle = min((signed_rect_distance(candidate,r).min()-self.cfg.r_agent for r in self.env.obstacles),default=np.inf)
+            min_clearance=min(min_clearance,boundary,obstacle)
         return float(min_clearance)
 
     def proposition_condition_summary(self, init_path: np.ndarray, guide_path: np.ndarray) -> PropositionConditions:
         diversity_diameter = pairwise_sup_distance(init_path, guide_path)
-        epsilon_net = self.cfg.delta_alpha * diversity_diameter
+        epsilon_net = self.cfg.delta_alpha * diversity_diameter / 2
 
         sampled_relink_clearance = self._estimate_relink_segment_clearance(init_path, guide_path)
-        clearance_satisfied = sampled_relink_clearance > max(2.0 * epsilon_net, self.cfg.min_clearance_skip)
-
-        step_bound = 0.0
-        if diversity_diameter > 1e-12:
-            local_lipschitz_proxy = 1.0 / max(sampled_relink_clearance, self.cfg.epsilon)
-            step_bound = sampled_relink_clearance / (
-                2.0 * (1.0 + self.cfg.beta * local_lipschitz_proxy) * diversity_diameter
-            )
-
-        step_bound_satisfied = self.cfg.delta_alpha <= step_bound if step_bound > 0.0 else False
+        # Sampling geometry only; no convergence or Lipschitz guarantee.
+        clearance_satisfied = sampled_relink_clearance > epsilon_net
+        step_bound_satisfied = False  # legacy field; no theorem asserted
         return PropositionConditions(
             clearance_satisfied=clearance_satisfied,
             step_bound_satisfied=step_bound_satisfied,
@@ -154,9 +184,11 @@ class CRPR:
         )
 
     def _alpha_schedule(self) -> np.ndarray:
+        if self.cfg.ablation in {"random_single","subset_repair"}:
+            return np.array([0.0])
         if self.cfg.ablation == "no_relink":
             return np.array([0.0, 1.0], dtype=float)
-        n_steps = int(round(1.0 / self.cfg.delta_alpha))
+        n_steps = int(math.ceil(1.0 / self.cfg.delta_alpha))
         return np.linspace(0.0, 1.0, n_steps + 1)
 
     def _try_candidate(self, target: int, candidate: np.ndarray) -> Tuple[bool, RepairResult | None]:
@@ -170,14 +202,10 @@ class CRPR:
                 self.collision_cache,
             )
             self.collision_cache.active_pairs = colliding_pairs
-            if feasible:
-                return True, RepairResult(
-                    trajectory=candidate,
-                    feasible=True,
-                    passes_used=0,
-                    phi_history=[],
-                )
-            return False, None
+            # Same lexicographic acceptance as Full; do not make No-Repair
+            # artificially require an entire joint solution in one update.
+            return True, RepairResult(trajectory=candidate,feasible=feasible,passes_used=0,phi_history=[])
+
 
         repair = repair_l_beta(
             candidate,
@@ -187,6 +215,8 @@ class CRPR:
             self.env,
             self.cfg,
             cache=self.collision_cache,
+            deadline=self.deadline,
+            goal_from=int(self.goal_from[target]),
         )
         if repair.trajectory is None:
             return False, repair
@@ -208,16 +238,28 @@ class CRPR:
         )
         self.collision_cache.active_pairs = colliding_pairs
 
-        while not feasible and (time.perf_counter() - backend_start) < self.cfg.timeout_s:
+        while not feasible and time.perf_counter() < self.deadline:
             outer_iterations += 1
             self.collision_cache.step()
 
             target = select_target_agent(self.paths, self.env, self.cfg.r_agent, self.cfg.dt)
-            init_path, guide_path = self.elites[target].diverse_pair()
-            conditions = self.proposition_condition_summary(init_path, guide_path)
+            if time.perf_counter() >= self.deadline or not len(self.elites[target]):
+                break
+            if self.cfg.ablation == "subset_repair":
+                # Small conflict-neighbourhood local repair control, not MAPF-LNS2.
+                # Alternate members of the currently colliding target's neighbourhood.
+                neighbours = sorted({b if a==target else a for a,b in colliding_pairs if target in (a,b)})
+                if neighbours and outer_iterations % 2 == 0:
+                    target=int(self.rng.choice(neighbours))
+                init_path=guide_path=self.paths[target].copy()
+                conditions=None
+            else:
+                self._populate_target_archive(target)
+                init_path, guide_path = self.elites[target].diverse_pair()
+                conditions = self.proposition_condition_summary(init_path, guide_path)
 
             # Paper Algorithm 1: skip elite pair if sampled relinking segment is too close to obstacles/walls.
-            if conditions.sampled_relink_clearance < self.cfg.min_clearance_skip:
+            if conditions is not None and conditions.sampled_relink_clearance < self.cfg.min_clearance_skip:
                 logger.debug(
                     "Skipping elite pair for agent %d because sampled relinking clearance %.6f < %.6f.",
                     target,
@@ -228,19 +270,35 @@ class CRPR:
 
             improved_this_round = False
             for alpha in self._alpha_schedule():
+                if time.perf_counter() >= self.deadline:
+                    break
                 candidate_count += 1
                 candidate = (1.0 - alpha) * init_path + alpha * guide_path
+                if self.cfg.ablation in {"random_matched", "random_single"}:
+                    candidate = self.paths[target].copy()
+                    noise = guide_path-init_path
+                    dirs = self.rng.normal(size=noise.shape)
+                    norms = np.maximum(np.linalg.norm(dirs,axis=1,keepdims=True),1e-12)
+                    candidate[1:-1] += (dirs/norms*np.linalg.norm(noise,axis=1,keepdims=True)*self.rng.random((len(noise),1)))[1:-1]
 
+                candidate[self.goal_from[target]:]=self.goals[target]
                 ok, repair = self._try_candidate(target, candidate)
+                event = dict(outer_iter=outer_iterations,target=int(target),candidate_index=candidate_count,alpha=float(alpha),repair_passes=repair.passes_used if repair else 0,phi_incumbent_before=current_score.phi,accepted=False,elapsed_ms=(time.perf_counter()-self.start_clock)*1000)
+                self.events.append(event)
                 if not ok or repair is None or repair.trajectory is None:
                     continue
 
                 new_path = repair.trajectory
                 trial = self.paths.copy()
                 trial[target] = new_path
-                trial_score = global_score(trial, self.env, self.cfg.r_agent, self.cfg.dt)
+                old_local = local_conflict_contribution(self.paths,target,self.env,self.cfg.r_agent,self.cfg.dt)
+                new_local = local_conflict_contribution(trial,target,self.env,self.cfg.r_agent,self.cfg.dt)
+                trial_score = LexicographicScore(max(0.,current_score.phi-old_local+new_local),
+                     current_score.soc-sum_of_costs(self.paths[target])+sum_of_costs(new_path))
 
+                event["phi_candidate"] = trial_score.phi
                 if lexicographically_better(trial_score, current_score):
+                    event["accepted"] = True
                     self.paths = trial
                     current_score = trial_score
                     accepted_candidates += 1
@@ -255,26 +313,18 @@ class CRPR:
                     )
                     self.collision_cache.active_pairs = colliding_pairs
 
-                    self.elites[target].insert(
-                        new_path,
-                        target,
-                        self.paths,
-                        self.env,
-                        self.cfg.r_agent,
-                        self.cfg.dt,
-                    )
+                    if self.cfg.ablation != "subset_repair":
+                        self.elites[target].insert(
+                            new_path, target, self.paths, self.env, self.cfg.r_agent, self.cfg.dt
+                        )
 
                     if feasible:
                         break
                 else:
-                    self.elites[target].insert(
-                        new_path,
-                        target,
-                        self.paths,
-                        self.env,
-                        self.cfg.r_agent,
-                        self.cfg.dt,
-                    )
+                    if self.cfg.ablation != "subset_repair":
+                        self.elites[target].insert(
+                            new_path, target, self.paths, self.env, self.cfg.r_agent, self.cfg.dt
+                        )
 
             if not improved_this_round:
                 feasible, colliding_pairs = swept_feasible(
@@ -285,19 +335,38 @@ class CRPR:
                 )
                 self.collision_cache.active_pairs = colliding_pairs
 
+        validation_start = time.perf_counter()
+        validation = validate_trajectory(self.paths,self.starts,self.goals,self.env,self.cfg)
+        suffix_error=max(float(np.linalg.norm(p[k:]-g,axis=1).max(initial=0))
+                         for p,g,k in zip(self.paths,self.goals,self.goal_from))
+        validation["max_goal_suffix_error_m"]=suffix_error
+        validation["endpoint_ok"]=validation["endpoint_ok"] and suffix_error<=1e-9
+        validation_ms = (time.perf_counter()-validation_start)*1000
         backend_ms = (time.perf_counter() - backend_start) * 1000.0
         total_soc = sum_of_costs(self.paths)
         makespan = compute_makespan(self.paths, self.goals, self.cfg.dt)
+        elapsed_ms = (time.perf_counter()-self.start_clock)*1000
+        success = bool(validation["geometry_ok"] and validation["endpoint_ok"] and elapsed_ms <= self.cfg.timeout_s*1000)
 
         return {
             "method": "CR-PR",
             "env_name": self.env_name,
             "instance_id": self.instance_id,
-            "success": feasible,
+            "success": success,
+            "strict_success": success and validation["kinematic_ok"],
+            "native_geometry_ok": bool(feasible),
+            "status": "success" if success else ("timeout" if elapsed_ms > self.cfg.timeout_s*1000 else "invalid"),
+            "instance_seed": self.instance_seed,
+            "ablation": self.cfg.ablation,
+            "warm_start_soc": self.initial_soc,
+            "straight_line_soc_lb": self.initial_soc_lb,
+            "validation_ms": validation_ms,
+            "rrt_ms": self.rrt_ms,
+            **validation,
             "t_init_ms": float(self.initialization_ms),
             "t_res_ms": float(backend_ms),
-            "t_e2e_ms": float(self.initialization_ms + backend_ms),
-            "phi": float(compute_phi(self.paths, self.env, self.cfg.r_agent, self.cfg.dt)),
+            "t_e2e_ms": float(elapsed_ms),
+            "phi": float(current_score.phi),
             "soc": float(total_soc),
             "soc_ratio": float(total_soc / max(self.initial_soc_lb, 1e-9)),
             "makespan": float(makespan),
@@ -307,4 +376,6 @@ class CRPR:
             "candidate_count": int(candidate_count),
             "mean_repair_passes": float(np.mean(accepted_passes)) if accepted_passes else 0.0,
             "outer_iterations": int(outer_iterations),
+            "unique_targets": len({e["target"] for e in self.events}),
+            "repair_passes_all": sum(e["repair_passes"] for e in self.events),
         }

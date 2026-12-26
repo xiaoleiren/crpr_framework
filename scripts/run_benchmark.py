@@ -2,6 +2,11 @@ from __future__ import annotations
 
 import argparse
 import json
+import time
+import platform
+import hashlib
+import numpy as np
+import yaml
 from pathlib import Path
 from typing import Any
 
@@ -10,6 +15,7 @@ import pandas as pd
 from src.config import CRPRConfig
 from src.cr_pr import CRPR
 from src.environment import Environment
+from src.instances import load_instance, environment_from_instance
 from src.experiment_stats import save_experiment_statistics
 
 
@@ -66,7 +72,7 @@ def _load_config(config_path: str | None) -> dict[str, Any]:
         return dict(DEFAULT_CONFIG)
 
     path = Path(config_path)
-    data = json.loads(path.read_text(encoding="utf-8"))
+    data = yaml.safe_load(path.read_text(encoding="utf-8"))
     cfg = dict(DEFAULT_CONFIG)
     cfg.update(data)
     return cfg
@@ -79,25 +85,53 @@ def _run_single(
     seed: int,
     cfg_dict: dict[str, Any],
 ) -> dict[str, Any]:
-    cfg_payload = dict(cfg_dict)
+    cfg_payload = {k:v for k,v in cfg_dict.items() if not k.startswith("_")}
     cfg_payload["seed"] = seed
     cfg = CRPRConfig.from_mapping(cfg_payload)
 
-    env = Environment.build(env_name)
-    solver = CRPR(
-        env=env,
-        n_agents=n_agents,
-        cfg=cfg,
-        seed=seed,
-        instance_id=instance_id,
-    )
-    result = solver.run()
-    return dict(result)
+    case = load_instance(cfg_dict["_instance_file"]) if cfg_dict.get("_instance_file") else None
+    env = environment_from_instance(case) if case is not None else Environment.build(env_name)
+    if case is not None:
+        expected = (env_name,n_agents,instance_id)
+        if (case["env_name"],len(case["starts"]),case["instance_id"]) != expected:
+            raise ValueError("Instance identity mismatch")
+        for field, value in (("dt",cfg.dt),("radius",cfg.r_agent),("v_max",cfg.v_max),("a_max",cfg.a_max)):
+            if float(case[field]) != value:
+                raise ValueError(f"Instance parameter mismatch: {field}")
+    started = time.perf_counter()
+    try:
+        solver = CRPR(env=env,n_agents=n_agents,cfg=cfg,seed=seed,instance_id=instance_id,
+                      **({"starts":case["starts"],"goals":case["goals"]} if case is not None else {}))
+        result = dict(solver.run())
+        artifact_dir = cfg_dict.get("_artifact_dir")
+        if artifact_dir:
+            folder = Path(artifact_dir)
+            folder.mkdir(parents=True,exist_ok=True)
+            run_id = f"{env_name}_N{n_agents}_i{instance_id}_s{seed}_{cfg.ablation}"
+            np.savez_compressed(folder/f"{run_id}.npz",starts=solver.starts,goals=solver.goals,
+                warm_start=solver.initial_paths,paths=solver.paths,dt=cfg.dt,radius=cfg.r_agent,
+                bounds=env.bounds,rectangles=np.array([[r.xmin,r.ymin,r.xmax,r.ymax] for r in env.obstacles]))
+            (folder/f"{run_id}_events.json").write_text(json.dumps(solver.events))
+            result["trajectory_file"] = str(folder/f"{run_id}.npz")
+            result["instance_hash"] = hashlib.sha256(solver.starts.tobytes()+solver.goals.tobytes()).hexdigest()
+            result["warm_start_hash"] = hashlib.sha256(solver.initial_paths.tobytes()).hexdigest()
+        if case is not None:
+            result["instance_hash"] = case["instance_hash"]
+        return result
+    except (TimeoutError, RuntimeError) as exc:
+        ms = (time.perf_counter()-started)*1000
+        return dict(method="CR-PR",env_name=env_name,n_agents=n_agents,instance_id=instance_id,
+            seed=seed,ablation=cfg.ablation,success=False,strict_success=False,
+            status="timeout" if isinstance(exc,TimeoutError) or ms>cfg.timeout_s*1000 else "initialization_failure",
+            instance_hash=case["instance_hash"] if case is not None else None,
+            error=str(exc),t_init_ms=ms,t_res_ms=0.0,t_e2e_ms=ms,soc_ratio=float("nan"),makespan=float("nan"))
 
 
 def build_argument_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Run CR-PR benchmark experiments.")
 
+    parser.add_argument("--ablations", default=None, help="Comma-separated full,random_matched,random_single,no_repair,no_relink")
+    parser.add_argument("--save-trajectories", action="store_true")
     parser.add_argument(
         "--config",
         type=str,
@@ -165,28 +199,35 @@ def main() -> None:
 
     cfg_dict = _load_config(args.config)
 
+    cfg_dict["timeout_s"] = args.timeout_ms/1000.0
+    variants = _parse_str_list(args.ablations) if args.ablations else [cfg_dict["ablation"]]
+    if args.save_trajectories:
+        cfg_dict["_artifact_dir"] = str(Path(args.output_dir)/"trajectories")
     all_results: list[dict[str, Any]] = []
-    total_runs = len(env_names) * len(agent_counts) * args.instances * len(seeds)
+    total_runs = len(env_names) * len(agent_counts) * args.instances * len(seeds) * len(variants)
     run_index = 0
 
     for env_name in env_names:
         for n_agents in agent_counts:
             for instance_id in range(args.instances):
                 for seed in seeds:
-                    run_index += 1
-                    print(
-                        f"[{run_index}/{total_runs}] "
-                        f"env={env_name} n_agents={n_agents} instance={instance_id} seed={seed}",
-                        flush=True,
-                    )
-                    result = _run_single(
-                        env_name=env_name,
-                        n_agents=n_agents,
-                        instance_id=instance_id,
-                        seed=seed,
-                        cfg_dict=cfg_dict,
-                    )
-                    all_results.append(result)
+                    for variant in variants:
+                        run_index += 1
+                        print(
+                            f"[{run_index}/{total_runs}] "
+                            f"env={env_name} n_agents={n_agents} instance={instance_id} seed={seed}",
+                            flush=True,
+                        )
+                        result = _run_single(
+                            env_name=env_name,
+                            n_agents=n_agents,
+                            instance_id=instance_id,
+                            seed=seed,
+                            cfg_dict={**cfg_dict,"ablation":variant},
+                        )
+                        if len(variants)>1:
+                            result["method"] = "CR-PR/"+variant
+                        all_results.append(result)
 
     output_dir = Path(args.output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -203,6 +244,11 @@ def main() -> None:
 
     manifest = {
         "config": cfg_dict,
+        "variants": variants,
+        "platform": platform.platform(),
+        "python": platform.python_version(),
+        "numpy": np.__version__,
+        "implementation": "signed-synchronized-disc-v1",
         "envs": env_names,
         "n_agents": agent_counts,
         "instances": int(args.instances),

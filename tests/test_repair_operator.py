@@ -79,7 +79,9 @@ def test_repair_l_beta_preserves_start_goal_and_returns_bounded_path(small_cfg_d
     for point in result.trajectory:
         assert env.in_bounds(point, cfg.r_agent)
 
-    assert kinematics_within_limits(result.trajectory, cfg)
+    # These endpoints are 3 m apart in 0.15 s: no v_max=1 trajectory can exist.
+    # The projection is heuristic, not a kinematic certificate.
+    assert not kinematics_within_limits(result.trajectory, cfg)
 
 
 def test_repair_l_beta_phi_history_length_matches_passes_used(small_cfg_dict: dict) -> None:

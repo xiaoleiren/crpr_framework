@@ -329,3 +329,14 @@ manifest JSON
 
 
 
+
+## SWEVO revision audit (experimental code, not the March artifact)
+
+See [SWEVO_REVISION.md](SWEVO_REVISION.md). The signed-clearance/synchronized-disc
+revision changes algorithm behaviour, and does **not** reproduce historical
+FCL-based tables. Treat the original results as unverified until original logs
+and executable are recovered. Run the test and pilot commands before scaling.
+
+## SWEVO revision experiment workflow
+
+See [SWEVO_REVISION.md](SWEVO_REVISION.md) for the staged experiment design, limitations, frozen instances and resumable runner. See [TEST_REPORT.md](TEST_REPORT.md) for verified checks.

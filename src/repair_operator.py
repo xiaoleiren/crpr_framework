@@ -9,7 +9,9 @@ from src.collision import CollisionCache, swept_feasible
 from src.config import CRPRConfig
 from src.environment import Environment
 from src.kinematic import bidirectional_kinematic_projection, radial_clip
-from src.objective import compute_phi
+from src.objective import compute_phi, local_conflict_contribution
+from src.geometry import rect_escape, signed_rect_distance
+import time
 
 
 @dataclass
@@ -20,36 +22,18 @@ class RepairResult:
     phi_history: list[float]
 
 
-def obstacle_repulsion(point: np.ndarray, env: Environment, epsilon: float) -> np.ndarray:
-    grad = np.zeros(2, dtype=float)
+def obstacle_repulsion(point, env, epsilon, radius=0.3):
+    grad = np.zeros(2)
     for rect in env.obstacles:
-        closest = rect.nearest_point(point)
-        direction = point - closest
-        dist = float(np.linalg.norm(direction))
-        if dist <= 1e-12 and rect.contains(point):
-            center = np.array(
-                [(rect.xmin + rect.xmax) * 0.5, (rect.ymin + rect.ymax) * 0.5],
-                dtype=float,
-            )
-            direction = point - center
-            if np.linalg.norm(direction) <= 1e-12:
-                direction = np.array([1.0, 0.0], dtype=float)
-            dist = float(np.linalg.norm(direction))
-        grad += direction / (dist + epsilon)
+        d, normal = rect_escape(point,rect)
+        grad += max(0.0,radius-d)/(radius+epsilon)*normal
     return grad
 
 
-def boundary_repulsion(point: np.ndarray, env: Environment, epsilon: float) -> np.ndarray:
-    x, y = float(point[0]), float(point[1])
-    w, h = env.bounds
-
-    # gradient of "stay away from walls"
-    grad = np.zeros(2, dtype=float)
-    grad[0] += 1.0 / (x + epsilon)
-    grad[0] -= 1.0 / (w - x + epsilon)
-    grad[1] += 1.0 / (y + epsilon)
-    grad[1] -= 1.0 / (h - y + epsilon)
-    return grad
+def boundary_repulsion(point, env, epsilon, radius=0.3):
+    d = np.array([point[0],env.width-point[0],point[1],env.height-point[1]])
+    normals = np.array([[1,0],[-1,0],[0,1],[0,-1]])
+    return (np.maximum(0,radius-d)[:,None]*normals).sum(axis=0)/(radius+epsilon)
 
 
 def project_point_feasible(
@@ -66,8 +50,8 @@ def project_point_feasible(
             return x
 
         grad = np.zeros(2, dtype=float)
-        grad += obstacle_repulsion(x, env, epsilon)
-        grad += boundary_repulsion(x, env, epsilon)
+        grad += obstacle_repulsion(x, env, epsilon, radius)
+        grad += boundary_repulsion(x, env, epsilon, radius)
 
         norm = float(np.linalg.norm(grad))
         if norm <= 1e-12:
@@ -80,6 +64,38 @@ def project_point_feasible(
     return env.project_to_bounds(x, margin=radius)
 
 
+def _project_path(path, env, radius, epsilon, deadline):
+    out=np.clip(path,radius,np.asarray(env.bounds)-radius)
+    invalid=np.zeros(len(out),dtype=bool)
+    for r in env.obstacles:
+        invalid |= signed_rect_distance(out,r)<radius-1e-12
+    for k in np.flatnonzero(invalid):
+        if time.perf_counter()>=deadline:
+            return None
+        out[k]=project_point_feasible(out[k],env,radius,epsilon)
+    return out
+
+
+def _repulsion_field(path, paths, target, env, cfg):
+    q=path[None,:,:]-paths
+    distance=np.linalg.norm(q,axis=-1)
+    mask=(distance<2*cfg.r_agent)
+    mask[target]=False
+    normals=np.divide(q,distance[:,:,None],out=np.zeros_like(q),where=distance[:,:,None]>0)
+    for j,k in np.argwhere(mask & (distance==0)):
+        normals[j,k]=[1. if target<j else -1.,0.]
+    field=(normals*np.maximum(0,2*cfg.r_agent-distance)[:,:,None]*mask[:,:,None]).sum(axis=0)/(2*cfg.r_agent+cfg.epsilon)
+    for r in env.obstacles:
+        d=signed_rect_distance(path,r)
+        for k in np.flatnonzero(d<cfg.r_agent):
+            dist,normal=rect_escape(path[k],r)
+            field[k]+=max(0.,cfg.r_agent-dist)/(cfg.r_agent+cfg.epsilon)*normal
+    for side,normal in [(path[:,0],[1,0]),(env.width-path[:,0],[-1,0]),
+                        (path[:,1],[0,1]),(env.height-path[:,1],[0,-1])]:
+        field+=np.maximum(0,cfg.r_agent-side)[:,None]*np.asarray(normal)/(cfg.r_agent+cfg.epsilon)
+    return field
+
+
 def repair_l_beta(
     candidate: np.ndarray,
     current_paths: np.ndarray,
@@ -88,66 +104,42 @@ def repair_l_beta(
     env: Environment,
     cfg: CRPRConfig,
     cache: Optional[CollisionCache] = None,
+    deadline: float = float("inf"),
+    goal_from: int | None = None,
 ) -> RepairResult:
     trajectory = candidate.copy()
+    hold = len(trajectory)-1 if goal_from is None else goal_from
     start = current_paths[target, 0].copy()
     goal = goals[target].copy()
     phi_history: list[float] = []
 
     trajectory[0] = start
     trajectory[-1] = goal
-    for k in range(1, len(trajectory) - 1):
-        trajectory[k] = project_point_feasible(
-            trajectory[k],
-            env,
-            cfg.r_agent,
-            cfg.epsilon,
-        )
+    trajectory = _project_path(trajectory,env,cfg.r_agent,cfg.epsilon,deadline)
+    if trajectory is None: return RepairResult(None,False,0,[])
+    trajectory[0]=start; trajectory[hold:]=goal
 
+    base_phi=compute_phi(current_paths,env,cfg.r_agent,cfg.dt)
+    base_local=local_conflict_contribution(current_paths,target,env,cfg.r_agent,cfg.dt)
     for pass_idx in range(1, cfg.K + 1):
+        if time.perf_counter() >= deadline:
+            return RepairResult(None, False, len(phi_history), phi_history)
         trajectory = bidirectional_kinematic_projection(trajectory, start, goal, cfg)
 
-        displaced = trajectory.copy()
-        for k in range(1, len(displaced) - 1):
-            grad = np.zeros(2, dtype=float)
-
-            # repel from other agents at same aligned time index
-            for j in range(current_paths.shape[0]):
-                if j == target:
-                    continue
-                direction = displaced[k] - current_paths[j, k]
-                dist = float(np.linalg.norm(direction))
-                grad += direction / (dist + cfg.epsilon)
-
-            # repel from obstacles and boundary
-            grad += obstacle_repulsion(displaced[k], env, cfg.epsilon)
-            grad += boundary_repulsion(displaced[k], env, cfg.epsilon)
-
-            disp = cfg.beta * radial_clip(grad, cfg.d_max, cfg.epsilon)
-            displaced[k] += disp
-            displaced[k] = project_point_feasible(
-                displaced[k],
-                env,
-                cfg.r_agent,
-                cfg.epsilon,
-            )
-
-        displaced = bidirectional_kinematic_projection(displaced, start, goal, cfg)
-
-        displaced[0] = start
-        displaced[-1] = goal
-        for k in range(1, len(displaced) - 1):
-            displaced[k] = project_point_feasible(
-                displaced[k],
-                env,
-                cfg.r_agent,
-                cfg.epsilon,
-            )
+        field=_repulsion_field(trajectory,current_paths,target,env,cfg)
+        scale=np.maximum(1.,np.linalg.norm(field,axis=1,keepdims=True))
+        displaced=trajectory+cfg.beta*cfg.d_max*field/scale
+        displaced=_project_path(displaced,env,cfg.r_agent,cfg.epsilon,deadline)
+        if displaced is None: return RepairResult(None,False,len(phi_history),phi_history)
+        displaced=bidirectional_kinematic_projection(displaced,start,goal,cfg)
+        displaced=_project_path(displaced,env,cfg.r_agent,cfg.epsilon,deadline)
+        if displaced is None: return RepairResult(None,False,len(phi_history),phi_history)
+        displaced[0]=start; displaced[hold:]=goal
 
         trial = current_paths.copy()
         trial[target] = displaced
         feasible, _ = swept_feasible(trial, env, cfg.r_agent, cache)
-        phi = compute_phi(trial, env, cfg.r_agent, cfg.dt)
+        phi = max(0.,base_phi-base_local+local_conflict_contribution(trial,target,env,cfg.r_agent,cfg.dt))
         phi_history.append(phi)
 
         trajectory = displaced
