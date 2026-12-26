@@ -273,7 +273,8 @@ class CRPR:
             outer_iterations += 1
             self.collision_cache.step()
 
-            target = select_target_agent(self.paths, self.env, self.cfg.r_agent, self.cfg.dt)
+            target = select_target_agent(self.paths, self.env, self.cfg.r_agent, self.cfg.dt,
+                **({"goal_from":self.goal_from} if self.cfg.active_target_selection else {}))
             if time.perf_counter() >= self.deadline or not len(self.elites[target]):
                 break
             if self.cfg.ablation == "subset_repair":

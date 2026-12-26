@@ -1,0 +1,13 @@
+method,seed,success,strict_success,status,instance_hash,n_agents,timeout_ms,env_name,instance_id,domain,native_ms,returncode,stderr,stdout,native_success,native_cost,native_cost_kind,native_status,representation_ms,native_search_ms,native_action_pair_conflicts,native_action_obstacle_hits,native_action_geometry_ok,geometry_ok,endpoint_ok,kinematic_ok,valid_output,colliding_pairs,obstacle_hits,max_start_error_m,max_goal_error_m,max_speed_excess_m_s,max_acc_excess_m_s2,speed_violating_agents,acc_violating_agents,speed_violating_samples,acc_violating_samples,velocity_samples,acceleration_samples,validation_agents,validation_ms,soc,soc_ratio,makespan,t_e2e_ms,timing_scope,trajectory_file,ablation,native_geometry_ok,initial_geometry_ok,initial_colliding_pairs,collision_backend,map_profile,fcl_version,fcl_queries,fcl_boundary_resolutions,fcl_cache_hits,fcl_scans,fcl_query_ms,instance_seed,warm_start_soc,straight_line_soc_lb,rrt_ms,max_goal_suffix_error_m,t_init_ms,t_res_ms,phi,accepted_candidates,candidate_count,mean_repair_passes,outer_iterations,relink_skips,fallback_attempts,relink_fallback,unique_targets,repair_passes_all,warm_start_hash,t_solver_e2e_ms
+CCBS,0,True,False,success,c0bfe86bb7f3c0d15f491150b98155827986e9e8a11a4134bf73cd6a2d46c2eb,2,5000.0,Narrow,20000,continuous,925.3336230003697,0.0,,"Soulution found: true
+Runtime: 0.0165795
+Makespan: 25.522
+Flowtime: 46.6949
+Initial Cost: 45.3551
+Collision Checking Time: 0.00719907
+HL expanded: 59
+LL searches: 286
+LL expanded(avg): 24.9266
+
+",True,28.4839192521274,sum_arrival_time_s,solved,244.61923600028967,46.09475500001281,0.0,0.0,True,True,True,False,True,0,0,0.0,1.7798229048217483e-15,3.339550858072471e-13,138.70936299975412,0,2,0,17,3114,3112,2,4.552983999928983,28.245300187060842,1.1844788836987543,15.57,938.8356920003389,process_start_to_validated_output,outputs/v41_final/runs/smoke_021f12240df24aa6/trajectories/Narrow_N2_i20000_CCBS_s0.npz,CCBS,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+CR-PR,0,True,False,success,c0bfe86bb7f3c0d15f491150b98155827986e9e8a11a4134bf73cd6a2d46c2eb,2,5000.0,Narrow,20000,continuous,,,,,,,,,,,,,,True,True,False,True,0,0,0.0,0.0,3.872457909892546e-13,81.75717906348456,0,2,0,39,3050,3048,2,9.756926999671123,25.08332085061699,1.0518799121917968,15.25,999.887616000251,process_start_to_validated_output,outputs/v41_final/runs/smoke_021f12240df24aa6/trajectories/Narrow_N2_i20000_s0_full_fcl.npz,full,True,True,0.0,fcl,v39_reconstruction,0.7.0.8,13.0,0.0,0.0,1.0,1.0651030006556539,1892417374.0,25.08332085061699,23.84618297192405,27.01760500031014,0.0,27.475654000227223,36.28736399969057,0.0,0.0,0.0,0.0,0.0,0.0,0.0,True,0.0,0.0,2397e4701e663a086969f1785288de235def6c19d3613c41d54260d9179ee367,64.0552560003016

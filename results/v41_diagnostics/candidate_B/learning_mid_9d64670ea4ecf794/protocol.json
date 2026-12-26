@@ -1,0 +1,81 @@
+{
+  "adapters": {
+    "ISS-MAPF-LNS": {
+      "binary_sha256": "952c9e6e201563a38f34da5594adfbf2ea92d58e7ee14f7816fbbe54b85ec5a3",
+      "command": [
+        "<python-executable>",
+        "-m",
+        "scripts.baselines.native",
+        "--solver",
+        "iss",
+        "--binary",
+        "third_party/ISS-MAPF-LNS/build/lns",
+        "--model-dir",
+        "third_party/ISS-MAPF-LNS/machine_learning/results/random-32-32-20-k-050-ns-16-initsol-030-runs-041"
+      ],
+      "deterministic": false,
+      "lightgbm_revision": "d02a01ac6f51d36c9e62388243bcb75c3b1b1774",
+      "lightgbm_sha256": "6a12e1a7b13824d14c252d2a4d2e36af467383331a114eb0e7448eecbf02d7b1",
+      "model_path": "third_party/ISS-MAPF-LNS/machine_learning/results/random-32-32-20-k-050-ns-16-initsol-030-runs-041/trained_ml_model.txt",
+      "model_sha256": "72b1eaa8bd17e960e8f85c9b18c8f006db291b56e08d267b0ff49b4a6b9f4062",
+      "patch_sha256": "5def28e1f00ba54b7b81212c2cb47cd6b46a758525b921a646308689140fd59a",
+      "revision": "b3359eb18e7ca91502ee156a841618f3043af15d",
+      "upstream": "https://github.com/isomorphist/ISS-MAPF-LNS",
+      "upstream_diff_sha256": "c78f51bd561f0eb7b9986b68c1cb816c616433ada4cf56bc3929202f6ef8b550"
+    },
+    "MAPF-LNS2": {
+      "binary_sha256": "d804b6bd1e42825eea327825f0b5cb1479209f07db9d6befd72610163c91c38e",
+      "command": [
+        "<python-executable>",
+        "-m",
+        "scripts.baselines.native",
+        "--solver",
+        "lns2",
+        "--binary",
+        "third_party/MAPF-LNS2/build/lns"
+      ],
+      "deterministic": false,
+      "revision": "1369823985a15944f9a339226d521f61605a6d17",
+      "upstream": "https://github.com/Jiaoyang-Li/MAPF-LNS2",
+      "upstream_diff_sha256": "04fc3e974bb430d808b8208c3e876aefb5f0f832d6bf545899aa21011774e353"
+    }
+  },
+  "arms": [],
+  "cases": [
+    "bc2a41b60634dc8eab4029072edb63a315d2afbb6fa34292b0405ab9c78c9cc4",
+    "8d7ef092749c9afc709dcf67ae0757dc452a91d209fec8501692971459ef3040",
+    "6dfcf01e20bc19b5c887b7058ac8de5badd28278a62b2f2b8931b23505a16032"
+  ],
+  "config": {
+    "K": 10,
+    "a_max": 2.0,
+    "ablation": "full",
+    "active_target_selection": true,
+    "beta": 0.5,
+    "cache_refresh_every": 10,
+    "collision_backend": "fcl",
+    "d_max": 0.05,
+    "delta_alpha": 0.01,
+    "dt": 0.01,
+    "elite_max": 15,
+    "epsilon": 0.001,
+    "init_noise_sigma": 0.05,
+    "map_profile": "v39_reconstruction",
+    "min_clearance_skip": 0.02,
+    "r_agent": 0.3,
+    "relink_fallback": true,
+    "repair_best_pass": true,
+    "repair_field": "smoothed",
+    "rrt_goal_bias": 0.1,
+    "rrt_max_iter": 1000,
+    "rrt_neighbor_radius": 1.5,
+    "rrt_step_size": 0.75,
+    "seed": 0,
+    "timeout_s": 5.0,
+    "v_max": 1.0
+  },
+  "domain": "lattice",
+  "implementation": "b515c88dc6fd25e8e7c739a37b1ce98434f8a65c758df2e876448ba7070eb41d",
+  "profile": "learning_mid",
+  "timeout_s": 5.0
+}

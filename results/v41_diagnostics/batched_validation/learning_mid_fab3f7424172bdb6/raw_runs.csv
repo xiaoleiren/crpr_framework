@@ -1,0 +1,15 @@
+method,seed,success,strict_success,status,instance_hash,n_agents,timeout_ms,env_name,instance_id,domain,native_ms,returncode,stderr,stdout,t_e2e_ms,timing_scope,ablation,native_success,native_cost,native_cost_kind,native_status,representation_ms,native_search_ms,native_ml_inference_ok,native_ml_candidates,native_iterations,geometry_ok,endpoint_ok,kinematic_ok,valid_output,colliding_pairs,obstacle_hits,max_start_error_m,max_goal_error_m,max_speed_excess_m_s,max_acc_excess_m_s2,speed_violating_agents,acc_violating_agents,speed_violating_samples,acc_violating_samples,velocity_samples,acceleration_samples,validation_agents,validation_ms,soc,soc_ratio,makespan,trajectory_file
+ISS-MAPF-LNS,0,False,False,native_failure,bc2a41b60634dc8eab4029072edb63a315d2afbb6fa34292b0405ab9c78c9cc4,50,5000.0,Narrow,11000,lattice,4547.412598999927,2,,"Failed to find an initial solution in 0.014469 seconds after  0 restarts
+
+ISS did not complete the requested learned prediction
+",4547.71421400028,process_start_to_validated_output,ISS-MAPF-LNS,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+ISS-MAPF-LNS,0,False,False,timeout,8d7ef092749c9afc709dcf67ae0757dc452a91d209fec8501692971459ef3040,50,5000.0,Office,11000,lattice,4923.41567099993,0,,"ISS_ML_PREDICTION_OK candidates=30
+ISS_ML_PRE_REPAIR_SECONDS=1.60411
+LNS(PP;PP): runtime = 3.29613, iterations = 753, solution cost = 1771, initial solution cost = 1782, failed iterations = 749
+
+",5886.198318999959,process_start_to_validated_output,ISS-MAPF-LNS,True,1771.0,sum_arrival_steps,solved,921.4428679997582,3362.904119999712,True,30.0,753.0,True,True,False,True,0.0,0.0,0.0,0.0,5.115907697472721e-13,139.42135623733162,0.0,50.0,0.0,672.0,365500.0,365450.0,50.0,926.7273380000915,1505.35,1.3120580125873313,73.10000000000001,outputs/v41_release/runs/learning_mid_fab3f7424172bdb6/trajectories/Office_N50_i11000_ISS-MAPF-LNS_s0.npz
+ISS-MAPF-LNS,0,False,False,timeout,6dfcf01e20bc19b5c887b7058ac8de5badd28278a62b2f2b8931b23505a16032,50,5000.0,Warehouse,11000,lattice,4824.1000980001445,0,,"ISS_ML_PREDICTION_OK candidates=30
+ISS_ML_PRE_REPAIR_SECONDS=1.19239
+LNS(PP;PP): runtime = 4.10116, iterations = 1715, solution cost = 1205, initial solution cost = 1374, failed iterations = 1665
+
+",5164.321309000115,process_start_to_validated_output,ISS-MAPF-LNS,True,1205.0,sum_arrival_steps,solved,102.72469900019132,4125.388487999771,True,30.0,1715.0,True,True,False,True,0.0,0.0,0.0,0.0,1.5631940186722204e-13,198.00000000003126,0.0,50.0,0.0,279.0,178500.0,178450.0,50.0,318.43536899987157,1003.0,1.419499242990576,35.7,outputs/v41_release/runs/learning_mid_fab3f7424172bdb6/trajectories/Warehouse_N50_i11000_ISS-MAPF-LNS_s0.npz

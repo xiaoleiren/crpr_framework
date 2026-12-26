@@ -15,6 +15,9 @@ def instance_hash(data):
         h.update(name.encode() + b"\0")
         h.update(str(a.shape).encode() + b"\0")
         h.update(a.tobytes())
+    if str(data.get("domain","continuous")) != "continuous":
+        h.update(("domain:"+str(data["domain"])).encode())
+        if "lattice_profile" in data: h.update(str(data["lattice_profile"]).encode())
     return h.hexdigest()
 
 def instance_seed(env_name, n_agents, instance_id, profile):
@@ -39,15 +42,22 @@ def obstacle_arrays(env):
 def obstacles_from_arrays(data):
     return [Rectangle(*r) for r in data["rectangles"]] + [Circle(*r) for r in data.get("circles", [])]
 
-def make_instance(path, env_name, n_agents, instance_id, cfg):
+def make_instance(path, env_name, n_agents, instance_id, cfg, domain="continuous"):
     profile = cfg.get("map_profile", "legacy")
     env = Environment.build(env_name, profile)
     seed = instance_seed(env.name, n_agents, instance_id, profile)
-    starts, goals = sample_endpoints(env, n_agents, cfg["r_agent"], seed, profile)
-    data = dict(starts=starts, goals=goals, bounds=env.bounds,
+    data = dict(bounds=env.bounds, domain=domain,
         **obstacle_arrays(env),
         radius=cfg["r_agent"], dt=cfg["dt"], v_max=cfg["v_max"], a_max=cfg["a_max"],
         env_name=env.name, instance_id=instance_id, map_profile=profile, instance_seed=seed)
+    if domain=="continuous":
+        starts, goals = sample_endpoints(env,n_agents,cfg["r_agent"],seed,profile)
+    elif domain=="lattice":
+        from scripts.baselines.representation import lattice_endpoints
+        data["lattice_profile"]="disc_safe_v41"
+        starts,goals=lattice_endpoints(data,n_agents,seed)
+    else: raise ValueError("Unknown domain")
+    data.update(starts=starts,goals=goals)
     data["instance_hash"] = instance_hash(data)
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -73,7 +83,7 @@ def load_instance(path):
     if "circles" in data and (data["circles"].ndim != 2 or data["circles"].shape[1] != 3 or np.any(data["circles"][:,2] <= 0)):
         raise ValueError("Invalid circle geometry")
     data.update(env_name=str(data["env_name"]), instance_id=int(data["instance_id"]),
-                instance_hash=str(data["instance_hash"]))
+                instance_hash=str(data["instance_hash"]),domain=str(data.get("domain","continuous")))
     return data
 
 def environment_from_instance(data):

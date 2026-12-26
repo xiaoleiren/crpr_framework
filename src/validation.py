@@ -1,7 +1,37 @@
 """Final acceptance independent of candidate-pair cache; disc/AABB model only."""
 from __future__ import annotations
 import numpy as np
-from src.geometry import segment_to_rect_distance
+from src.geometry import Circle,segment_to_rect_distance,swept_rect_distances
+
+def _point_segment_batch(p,a,b):
+    v=b-a; q=p-a
+    vv=np.sum(v*v,axis=-1)
+    t=np.clip(np.divide(np.sum(q*v,axis=-1),vv,out=np.zeros_like(vv,dtype=float),where=vv>0),0,1)
+    return np.linalg.norm(q-t[...,None]*v,axis=-1)
+
+def _reference_distances(a,b,obstacle):
+    """Independent vectorized segment/closed-obstacle reference.
+    Rectangle edges use endpoint-to-segment minima plus orientation tests.
+    """
+    if isinstance(obstacle,Circle):
+        return np.maximum(0.,_point_segment_batch(obstacle.center,a,b)-obstacle.radius)
+    lo=np.array([obstacle.xmin,obstacle.ymin]);hi=np.array([obstacle.xmax,obstacle.ymax])
+    inside=np.all((a>=lo)&(a<=hi),axis=-1)|np.all((b>=lo)&(b<=hi),axis=-1)
+    result=np.full(len(a),np.inf)
+    corners=np.array([lo,[hi[0],lo[1]],hi,[lo[0],hi[1]]])
+    def cross(x,y):return x[...,0]*y[...,1]-x[...,1]*y[...,0]
+    for c,d in zip(corners,np.roll(corners,-1,axis=0)):
+        v=b-a;w=d-c
+        o1,o2=cross(v,c-a),cross(v,d-a)
+        o3,o4=cross(w,a-c),cross(w,b-c)
+        box_overlap=np.all(np.maximum(a,b)>=np.minimum(c,d),axis=-1)&np.all(np.maximum(c,d)>=np.minimum(a,b),axis=-1)
+        intersects=box_overlap&(o1*o2<=0)&(o3*o4<=0)
+        dist=np.minimum.reduce([_point_segment_batch(a,np.broadcast_to(c,a.shape),np.broadcast_to(d,a.shape)),
+              _point_segment_batch(b,np.broadcast_to(c,a.shape),np.broadcast_to(d,a.shape)),
+              _point_segment_batch(c,a,b),_point_segment_batch(d,a,b)])
+        result=np.minimum(result,np.where(intersects,0.,dist))
+    return np.where(inside,0.,result)
+
 
 def validate_trajectory(paths, starts, goals, env, cfg, atol=1e-9):
     """Independent exhaustive pair scan and rectangle reference checker.
@@ -13,8 +43,12 @@ def validate_trajectory(paths, starts, goals, env, cfg, atol=1e-9):
     r = cfg.r_agent
     geo = bool(np.all(p>=r) and np.all(p<=np.asarray(env.bounds)-r))
     pair_count=0
+    # Whole-path AABBs only exclude impossible interactions; all remaining
+    # synchronized segments use the independent relative-motion computation.
+    lo,hi=p.min(axis=1),p.max(axis=1)
     for i in range(len(p)):
         for j in range(i+1,len(p)):
+            if np.any(hi[i]+2*r<lo[j]) or np.any(hi[j]+2*r<lo[i]): continue
             q = p[i,:-1]-p[j,:-1]
             q1 = p[i,1:]-p[j,1:]
             delta=q1-q
@@ -24,14 +58,25 @@ def validate_trajectory(paths, starts, goals, env, cfg, atol=1e-9):
             closest=q+t[:,None]*delta
             if np.any(np.einsum('ij,ij->i',closest,closest)<(2*r-1e-12)**2):
                 geo=False; pair_count+=1
-    # Conservative expanded AABB screen; exact scalar reference on possible hits.
+    # Conservative expanded AABB screen; independent scalar reference near contact.
     obstacle_hits=0
     for path in p:
         a,b=path[:-1],path[1:]
         low=np.minimum(a,b); high=np.maximum(a,b)
         for rect in env.obstacles:
             mask=np.all(high>=np.array([rect.xmin-r,rect.ymin-r]),axis=1)&np.all(low<=np.array([rect.xmax+r,rect.ymax+r]),axis=1)
-            if any(segment_to_rect_distance(x,y,rect)<r-1e-12 for x,y in zip(a[mask],b[mask])):
+            if not mask.any(): continue
+            # Exact vectorized closed-obstacle distances, with independent
+            # scalar segment reference for numerical-boundary cases.
+            d=swept_rect_distances(path,rect)
+            near=mask&(np.abs(d-r)<=2e-6)
+            hit=bool(np.any(mask&(d<r-2e-6)))
+            if not hit and near.any():
+                x,y=a[near],b[near]; ref=_reference_distances(x,y,rect)
+                critical=np.abs(ref-(r-1e-12))<1e-13
+                hit=bool(np.any((ref<r-1e-12)&~critical)) or any(
+                    segment_to_rect_distance(u,v,rect)<r-1e-12 for u,v in zip(x[critical],y[critical]))
+            if hit:
                 obstacle_hits+=1;geo=False
     v=np.diff(p,axis=1)/cfg.dt
     a=np.diff(v,axis=1)/cfg.dt

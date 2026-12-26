@@ -1,0 +1,62 @@
+{
+  "adapters": {
+    "CCBS": {
+      "binary_sha256": "e4f0d0b840af8dbe374a138020aa1482680ce88762e27b956100a56e2a313a8b",
+      "command": [
+        "<python-executable>",
+        "-m",
+        "scripts.baselines.native",
+        "--solver",
+        "ccbs",
+        "--binary",
+        "third_party/Continuous-CBS/build/CCBS"
+      ],
+      "deterministic": true,
+      "revision": "b8f45e166cf39ee7e8e06f0bfe4fbab0dee68932",
+      "upstream": "https://github.com/PathPlanning/Continuous-CBS",
+      "upstream_diff_sha256": "0b8c7ed5ad5c68e647cfb6b8d5088ec888e157ab1687847296cd9997eb8c62ed"
+    }
+  },
+  "arms": [
+    "full"
+  ],
+  "cases": [
+    "c0bfe86bb7f3c0d15f491150b98155827986e9e8a11a4134bf73cd6a2d46c2eb"
+  ],
+  "config": {
+    "K": 10,
+    "a_max": 2.0,
+    "ablation": "full",
+    "active_target_selection": true,
+    "beta": 0.5,
+    "cache_refresh_every": 10,
+    "collision_backend": "fcl",
+    "d_max": 0.05,
+    "delta_alpha": 0.01,
+    "dt": 0.01,
+    "elite_max": 15,
+    "epsilon": 0.001,
+    "init_noise_sigma": 0.05,
+    "map_profile": "v39_reconstruction",
+    "min_clearance_skip": 0.02,
+    "r_agent": 0.3,
+    "relink_fallback": true,
+    "repair_best_pass": true,
+    "repair_field": "smoothed",
+    "rrt_goal_bias": 0.1,
+    "rrt_max_iter": 1000,
+    "rrt_neighbor_radius": 1.5,
+    "rrt_step_size": 0.75,
+    "seed": 0,
+    "timeout_s": 5.0,
+    "v_max": 1.0
+  },
+  "domain": "continuous",
+  "expected_runs": 2,
+  "implementation": "a9d42863c6d31c349711135117df1a58e2fa033010c07adacafb90d8d64cbb49",
+  "profile": "smoke",
+  "seeds": [
+    0
+  ],
+  "timeout_s": 5.0
+}

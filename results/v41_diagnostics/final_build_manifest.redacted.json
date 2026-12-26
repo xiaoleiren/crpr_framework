@@ -1,0 +1,105 @@
+{
+  "MAPF-LNS2": {
+    "command": [
+      "<python-executable>",
+      "-m",
+      "scripts.baselines.native",
+      "--solver",
+      "lns2",
+      "--binary",
+      "third_party/MAPF-LNS2/build/lns"
+    ],
+    "deterministic": false,
+    "upstream": "https://github.com/Jiaoyang-Li/MAPF-LNS2",
+    "revision": "1369823985a15944f9a339226d521f61605a6d17",
+    "binary_sha256": "d804b6bd1e42825eea327825f0b5cb1479209f07db9d6befd72610163c91c38e",
+    "upstream_diff_sha256": "04fc3e974bb430d808b8208c3e876aefb5f0f832d6bf545899aa21011774e353"
+  },
+  "ISS-MAPF-LNS": {
+    "command": [
+      "<python-executable>",
+      "-m",
+      "scripts.baselines.native",
+      "--solver",
+      "iss",
+      "--binary",
+      "third_party/ISS-MAPF-LNS/build/lns",
+      "--model-dir",
+      "third_party/ISS-MAPF-LNS/machine_learning/results/random-32-32-20-k-050-ns-16-initsol-030-runs-041"
+    ],
+    "deterministic": false,
+    "upstream": "https://github.com/isomorphist/ISS-MAPF-LNS",
+    "revision": "b3359eb18e7ca91502ee156a841618f3043af15d",
+    "binary_sha256": "2739e5a14b00d6755f06a533034f147b8ece10fff534781c6be19b0d5ea32d89",
+    "upstream_diff_sha256": "7c91ff2116105c9b85ea36327fa9dee1808b96612bdfed6ea88242ee4c127ecc",
+    "model_sha256": "72b1eaa8bd17e960e8f85c9b18c8f006db291b56e08d267b0ff49b4a6b9f4062",
+    "model_path": "third_party/ISS-MAPF-LNS/machine_learning/results/random-32-32-20-k-050-ns-16-initsol-030-runs-041/trained_ml_model.txt",
+    "patch_sha256": "3b87ada13608d2b5aed6e4dbed7f8197da91d583e684cd01657699d51d10d186",
+    "lightgbm_revision": "d02a01ac6f51d36c9e62388243bcb75c3b1b1774",
+    "lightgbm_sha256": "6a12e1a7b13824d14c252d2a4d2e36af467383331a114eb0e7448eecbf02d7b1"
+  },
+  "CBSH2-RTC": {
+    "command": [
+      "<python-executable>",
+      "-m",
+      "scripts.baselines.native",
+      "--solver",
+      "cbsh2",
+      "--binary",
+      "third_party/CBSH2-RTC/build/cbs"
+    ],
+    "deterministic": true,
+    "upstream": "https://github.com/Jiaoyang-Li/CBSH2-RTC",
+    "revision": "a834df1e16c1668a677b68fef6699371c4233d33",
+    "binary_sha256": "098c7068eafe9fe6d2aba6e3a8049bd48507ce4b8ee062937dac4ff399b148a1",
+    "upstream_diff_sha256": "d406e4c5fd1291d59406de8032a6846529469496945b94af774a209da06087b2"
+  },
+  "EECBS": {
+    "command": [
+      "<python-executable>",
+      "-m",
+      "scripts.baselines.native",
+      "--solver",
+      "eecbs",
+      "--binary",
+      "third_party/EECBS/build/eecbs"
+    ],
+    "deterministic": true,
+    "upstream": "https://github.com/Jiaoyang-Li/EECBS",
+    "revision": "06ec70585dc4ad73177580a4ef91138335fd4d24",
+    "binary_sha256": "8e5eb01ca31bc2e9bfe44a33a163cd86bbdc8931ea20cf455f536e54342bd545",
+    "upstream_diff_sha256": "df10c77af1670667bb2e67ca3eeae5f3effa31ed554f622af9d1b01d91f72324"
+  },
+  "LaCAM": {
+    "command": [
+      "<python-executable>",
+      "-m",
+      "scripts.baselines.native",
+      "--solver",
+      "lacam",
+      "--binary",
+      "third_party/lacam/build/main"
+    ],
+    "deterministic": false,
+    "upstream": "https://github.com/Kei18/lacam",
+    "revision": "0a679a1b4ed0a7ff9a0d400ed72635ec31253f7b",
+    "binary_sha256": "2e4ac417dd85615b8c3bfc81b89009d8b3665aebe7ea19fd2d034a5e474fea85",
+    "upstream_diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "CCBS": {
+    "command": [
+      "<python-executable>",
+      "-m",
+      "scripts.baselines.native",
+      "--solver",
+      "ccbs",
+      "--binary",
+      "third_party/Continuous-CBS/build/CCBS"
+    ],
+    "deterministic": true,
+    "upstream": "https://github.com/PathPlanning/Continuous-CBS",
+    "revision": "b8f45e166cf39ee7e8e06f0bfe4fbab0dee68932",
+    "binary_sha256": "e4f0d0b840af8dbe374a138020aa1482680ce88762e27b956100a56e2a313a8b",
+    "upstream_diff_sha256": "0b8c7ed5ad5c68e647cfb6b8d5088ec888e157ab1687847296cd9997eb8c62ed"
+  }
+}

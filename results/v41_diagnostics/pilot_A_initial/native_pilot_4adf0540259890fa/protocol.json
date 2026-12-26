@@ -1,0 +1,64 @@
+{
+  "adapters": {
+    "CCBS": {
+      "binary_sha256": "e4f0d0b840af8dbe374a138020aa1482680ce88762e27b956100a56e2a313a8b",
+      "command": [
+        "<python-executable>",
+        "-m",
+        "scripts.baselines.native",
+        "--solver",
+        "ccbs",
+        "--binary",
+        "third_party/Continuous-CBS/build/CCBS"
+      ],
+      "deterministic": true,
+      "revision": "b8f45e166cf39ee7e8e06f0bfe4fbab0dee68932",
+      "upstream": "https://github.com/PathPlanning/Continuous-CBS",
+      "upstream_diff_sha256": "0b8c7ed5ad5c68e647cfb6b8d5088ec888e157ab1687847296cd9997eb8c62ed"
+    }
+  },
+  "arms": [
+    "full"
+  ],
+  "cases": [
+    "534be2da89fae7901006de24f122d3898f3e6172d03b71603c10a3f1fb7866e2",
+    "1730a2532b848f56068195535f1fded2610bd332824e1b2bb10eb49822d9006b",
+    "2855ac2114b379d4528fd9c101d8853742f2da69d9c0726f9a2bf1d17d5afdaf",
+    "2fa6d2e997c9dfa493052eeaf05fbee7f900c081055ef27964faf05d911c0c61",
+    "bb7b9863c3b5bec018d89a2260677dd7c59b129e49ce90700eca4781e0811603",
+    "e6f90b60eaae7f5e67294f6e051fb44e4158daa2d7f02c5a3ca12d68b6a7bea5",
+    "99e7ebe029bf709454efc59a2c70eadefc1df8645dcd3e50affe2908ec2dcb92",
+    "4a6ba4aa1022f30332fcc7f957633cec25d0a206fc59146b97f685b6343e7a5a",
+    "524bd5b6d29f3fcd3ee0543da4b110dad0253e6334d450d13cbbec6a0eb868b0"
+  ],
+  "config": {
+    "K": 10,
+    "a_max": 2.0,
+    "ablation": "full",
+    "beta": 0.5,
+    "cache_refresh_every": 10,
+    "collision_backend": "fcl",
+    "d_max": 0.05,
+    "delta_alpha": 0.01,
+    "dt": 0.01,
+    "elite_max": 15,
+    "epsilon": 0.001,
+    "init_noise_sigma": 0.05,
+    "map_profile": "v39_reconstruction",
+    "min_clearance_skip": 0.02,
+    "r_agent": 0.3,
+    "relink_fallback": true,
+    "repair_field": "smoothed",
+    "rrt_goal_bias": 0.1,
+    "rrt_max_iter": 1000,
+    "rrt_neighbor_radius": 1.5,
+    "rrt_step_size": 0.75,
+    "seed": 0,
+    "timeout_s": 5.0,
+    "v_max": 1.0
+  },
+  "domain": "continuous",
+  "implementation": "330054263bbaaeb41b25155da9b03b08b942a91aa228033ce20085cf4c467404",
+  "profile": "native_pilot",
+  "timeout_s": 5.0
+}

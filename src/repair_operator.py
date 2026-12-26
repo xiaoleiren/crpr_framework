@@ -9,8 +9,8 @@ from src.collision import CollisionCache, swept_feasible
 from src.config import CRPRConfig
 from src.environment import Environment
 from src.kinematic import bidirectional_kinematic_projection, radial_clip
-from src.objective import compute_phi, local_conflict_contribution
-from src.geometry import rect_escape, signed_rect_distance
+from src.objective import compute_phi, local_conflict_contribution, sum_of_costs, LexicographicScore, lexicographically_better
+from src.geometry import rect_escape, signed_rect_distance, escape_batch
 import time
 
 
@@ -66,13 +66,19 @@ def project_point_feasible(
 
 def _project_path(path, env, radius, epsilon, deadline):
     out=np.clip(path,radius,np.asarray(env.bounds)-radius)
-    invalid=np.zeros(len(out),dtype=bool)
-    for r in env.obstacles:
-        invalid |= signed_rect_distance(out,r)<radius-1e-12
-    for k in np.flatnonzero(invalid):
-        if time.perf_counter()>=deadline:
-            return None
-        out[k]=project_point_feasible(out[k],env,radius,epsilon)
+    for _ in range(12):
+        if time.perf_counter()>=deadline: return None
+        grad=np.zeros_like(out)
+        invalid=np.zeros(len(out),dtype=bool)
+        for obstacle in env.obstacles:
+            d,normal=escape_batch(out,obstacle)
+            invalid |= d<radius-1e-12
+            grad+=np.maximum(0,radius-d)[:,None]*normal/(radius+epsilon)
+        norms=np.linalg.norm(grad,axis=1)
+        active=invalid&(norms>1e-12)
+        if not active.any(): break
+        out[active]+=min(radius*.5,.1)*grad[active]/norms[active,None]
+        out=np.clip(out,radius,np.asarray(env.bounds)-radius)
     return out
 
 
@@ -84,12 +90,17 @@ def _repulsion_field(path, paths, target, env, cfg):
     normals=np.divide(q,distance[:,:,None],out=np.zeros_like(q),where=distance[:,:,None]>0)
     for j,k in np.argwhere(mask & (distance==0)):
         normals[j,k]=[1. if target<j else -1.,0.]
-    field=(normals*np.maximum(0,2*cfg.r_agent-distance)[:,:,None]*mask[:,:,None]).sum(axis=0)/(2*cfg.r_agent+cfg.epsilon)
+    if cfg.repair_field=="smoothed":
+        # Unitless outward direction with finite contact-scale displacement.
+        weight=distance/(distance+cfg.epsilon)
+        weight[distance==0]=1.
+    else:
+        weight=np.maximum(0,2*cfg.r_agent-distance)/(2*cfg.r_agent+cfg.epsilon)
+    field=(normals*weight[:,:,None]*mask[:,:,None]).sum(axis=0)
     for r in env.obstacles:
-        d=signed_rect_distance(path,r)
-        for k in np.flatnonzero(d<cfg.r_agent):
-            dist,normal=rect_escape(path[k],r)
-            field[k]+=max(0.,cfg.r_agent-dist)/(cfg.r_agent+cfg.epsilon)*normal
+        d,normal=escape_batch(path,r)
+        weight=(d<cfg.r_agent).astype(float) if cfg.repair_field=="smoothed" else np.maximum(0.,cfg.r_agent-d)/(cfg.r_agent+cfg.epsilon)
+        field+=weight[:,None]*normal
     for side,normal in [(path[:,0],[1,0]),(env.width-path[:,0],[-1,0]),
                         (path[:,1],[0,1]),(env.height-path[:,1],[0,-1])]:
         field+=np.maximum(0,cfg.r_agent-side)[:,None]*np.asarray(normal)/(cfg.r_agent+cfg.epsilon)
@@ -124,6 +135,7 @@ def repair_l_beta(
     if base_phi is None:
         base_phi=compute_phi(current_paths,env,cfg.r_agent,cfg.dt)
     base_local=local_conflict_contribution(current_paths,target,env,cfg.r_agent,cfg.dt)
+    best_path=None; best_score=None
     for pass_idx in range(1, cfg.K + 1):
         if time.perf_counter() >= deadline:
             return RepairResult(None, False, len(phi_history), phi_history)
@@ -142,10 +154,19 @@ def repair_l_beta(
         trial = current_paths.copy()
         trial[target] = displaced
         feasible, _ = swept_feasible(trial, env, cfg.r_agent, cache, oracle=oracle)
-        phi = max(0.,base_phi-base_local+local_conflict_contribution(trial,target,env,cfg.r_agent,cfg.dt))
+        local_phi=local_conflict_contribution(trial,target,env,cfg.r_agent,cfg.dt)
+        phi = max(0.,base_phi-base_local+local_phi)
         phi_history.append(phi)
 
         trajectory = displaced
+        if cfg.repair_best_pass:
+            score=LexicographicScore(local_phi,sum_of_costs(displaced))
+            if best_score is None or lexicographically_better(score,best_score):
+                best_score=score; best_path=displaced.copy()
+            # Local clearance achieved; other agents may still collide.
+            # Do NOT report joint feasibility, and keep the outer FCL gate.
+            if not feasible and local_phi==0.:
+                return RepairResult(best_path,False,pass_idx,phi_history)
         if feasible:
             return RepairResult(
                 trajectory=trajectory,
@@ -155,7 +176,7 @@ def repair_l_beta(
             )
 
     return RepairResult(
-        trajectory=trajectory,
+        trajectory=(best_path if cfg.repair_best_pass and best_path is not None else trajectory),
         feasible=False,
         passes_used=cfg.K,
         phi_history=phi_history,

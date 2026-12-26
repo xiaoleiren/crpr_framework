@@ -112,6 +112,7 @@ def _run_single(
         solver = CRPR(env=env,n_agents=n_agents,cfg=cfg,seed=seed,instance_id=instance_id,
                       **({"starts":case["starts"],"goals":case["goals"]} if case is not None else {}))
         result = dict(solver.run())
+        if cfg_dict.get("_record_completion"): result["completion_monotonic"]=time.perf_counter()
         result["warm_start_hash"] = hashlib.sha256(solver.initial_paths.tobytes()).hexdigest()
         artifact_dir = cfg_dict.get("_artifact_dir")
         if artifact_dir:

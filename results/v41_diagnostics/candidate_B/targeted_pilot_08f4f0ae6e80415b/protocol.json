@@ -1,0 +1,60 @@
+{
+  "adapters": {
+    "CCBS": {
+      "binary_sha256": "e4f0d0b840af8dbe374a138020aa1482680ce88762e27b956100a56e2a313a8b",
+      "command": [
+        "<python-executable>",
+        "-m",
+        "scripts.baselines.native",
+        "--solver",
+        "ccbs",
+        "--binary",
+        "third_party/Continuous-CBS/build/CCBS"
+      ],
+      "deterministic": true,
+      "revision": "b8f45e166cf39ee7e8e06f0bfe4fbab0dee68932",
+      "upstream": "https://github.com/PathPlanning/Continuous-CBS",
+      "upstream_diff_sha256": "0b8c7ed5ad5c68e647cfb6b8d5088ec888e157ab1687847296cd9997eb8c62ed"
+    }
+  },
+  "arms": [
+    "full"
+  ],
+  "cases": [
+    "534be2da89fae7901006de24f122d3898f3e6172d03b71603c10a3f1fb7866e2",
+    "2fa6d2e997c9dfa493052eeaf05fbee7f900c081055ef27964faf05d911c0c61",
+    "99e7ebe029bf709454efc59a2c70eadefc1df8645dcd3e50affe2908ec2dcb92"
+  ],
+  "config": {
+    "K": 10,
+    "a_max": 2.0,
+    "ablation": "full",
+    "active_target_selection": true,
+    "beta": 0.5,
+    "cache_refresh_every": 10,
+    "collision_backend": "fcl",
+    "d_max": 0.05,
+    "delta_alpha": 0.01,
+    "dt": 0.01,
+    "elite_max": 15,
+    "epsilon": 0.001,
+    "init_noise_sigma": 0.05,
+    "map_profile": "v39_reconstruction",
+    "min_clearance_skip": 0.02,
+    "r_agent": 0.3,
+    "relink_fallback": true,
+    "repair_best_pass": true,
+    "repair_field": "smoothed",
+    "rrt_goal_bias": 0.1,
+    "rrt_max_iter": 1000,
+    "rrt_neighbor_radius": 1.5,
+    "rrt_step_size": 0.75,
+    "seed": 0,
+    "timeout_s": 5.0,
+    "v_max": 1.0
+  },
+  "domain": "continuous",
+  "implementation": "b515c88dc6fd25e8e7c739a37b1ce98434f8a65c758df2e876448ba7070eb41d",
+  "profile": "targeted_pilot",
+  "timeout_s": 5.0
+}

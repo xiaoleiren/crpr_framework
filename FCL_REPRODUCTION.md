@@ -1,5 +1,7 @@
 # FCL reconstruction of the v39 collision backend (2026-12-27)
 
+> Historical revision note. For the latest V41 integration, see [V41_REVISION.md](V41_REVISION.md), [NATIVE_BASELINES.md](NATIVE_BASELINES.md) and the V41 diagnostic results. Prior counts and limitations below describe earlier versions.
+
 This is a new, independently implemented backend integrated into the SWEVO v2
 revision framework, not recovery of the original v39 executable, original
 anonymous artifact, or original raw logs. The historical numbers in the

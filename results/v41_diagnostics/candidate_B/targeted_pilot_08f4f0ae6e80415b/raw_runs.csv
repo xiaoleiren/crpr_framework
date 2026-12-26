@@ -1,0 +1,39 @@
+method,seed,success,strict_success,status,instance_hash,n_agents,timeout_ms,env_name,instance_id,domain,native_ms,returncode,stderr,stdout,native_success,t_e2e_ms,timing_scope,ablation,collision_backend,map_profile,fcl_version,initial_geometry_ok,initial_colliding_pairs,warm_start_soc,straight_line_soc_lb,warm_start_hash,candidate_count,relink_skips,fallback_attempts,relink_fallback,accepted_candidates,fcl_queries,fcl_boundary_resolutions,fcl_cache_hits,fcl_scans,fcl_query_ms,error,t_init_ms,t_res_ms,soc_ratio,makespan,t_solver_e2e_ms,native_cost,native_cost_kind,native_status,representation_ms,native_search_ms,native_action_pair_conflicts,native_action_obstacle_hits,native_action_geometry_ok,geometry_ok,endpoint_ok,kinematic_ok,valid_output,colliding_pairs,obstacle_hits,max_start_error_m,max_goal_error_m,max_speed_excess_m_s,max_acc_excess_m_s2,speed_violating_agents,acc_violating_agents,speed_violating_samples,acc_violating_samples,velocity_samples,acceleration_samples,validation_agents,validation_ms,soc,trajectory_file
+CCBS,0,False,False,native_failure,534be2da89fae7901006de24f122d3898f3e6172d03b71603c10a3f1fb7866e2,20,5000.0,Narrow,11000,continuous,4703.815434000262,3.0,,"Soulution found: false
+Runtime: 3.98726
+Makespan: 26.6192
+Flowtime: 256.446
+Initial Cost: 245.919
+Collision Checking Time: 3.44216
+HL expanded: 3089
+LL searches: 61618
+LL expanded(avg): 38.1673
+
+CCBS unsolved
+",False,4704.045263000353,process_start_to_validated_output,CCBS,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+CR-PR,0,False,False,timeout,534be2da89fae7901006de24f122d3898f3e6172d03b71603c10a3f1fb7866e2,20,5000.0,Narrow,11000,continuous,,,,,,5033.643307000148,process_start_to_validated_output,full,fcl,v39_reconstruction,0.7.0.8,False,45.0,148.57555341875158,135.65694832164175,1048dadf2ff20830035903145a927bc05ad41db302fb5deafbd4b03cf45ea517,4.0,4.0,4.0,True,1.0,1217.0,0.0,7060.0,37.0,63.85497898781978,FCL collision scan exceeded end-to-end budget,381.8666369998027,3966.5348020002966,,,4348.401439000099,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+CCBS,0,True,False,success,2fa6d2e997c9dfa493052eeaf05fbee7f900c081055ef27964faf05d911c0c61,20,5000.0,Office,11000,continuous,2058.210974999838,0.0,,"Soulution found: true
+Runtime: 0.198581
+Makespan: 98.9976
+Flowtime: 1149.61
+Initial Cost: 1145.59
+Collision Checking Time: 0.122922
+HL expanded: 72
+LL searches: 444
+LL expanded(avg): 342.874
+
+",True,2569.9008080000567,process_start_to_validated_output,CCBS,,,,,,,,,,,,,,,,,,,,,,1.2479598888986234,60.39,,701.2602930735976,sum_arrival_time_s,solved,561.5259080000214,343.96809400004713,0.0,0.0,True,True,True,False,True,0.0,0.0,0.0,3.972054645195637e-15,1.2221335055073723e-12,136.86115156191036,0.0,20.0,0.0,426.0,120780.0,120760.0,20.0,484.45156899970243,701.0971972923355,outputs/v41_candidate_b/runs/targeted_pilot_08f4f0ae6e80415b/trajectories/Office_N20_i11000_CCBS_s0.npz
+CR-PR,0,False,False,timeout,2fa6d2e997c9dfa493052eeaf05fbee7f900c081055ef27964faf05d911c0c61,20,5000.0,Office,11000,continuous,,,,,,5052.507750000132,process_start_to_validated_output,full,fcl,v39_reconstruction,0.7.0.8,False,5.0,636.4860058627555,561.7946566464432,4f5756a3f2b46868045b96115e3bcc1e29f796e252101302dfefa3906c06c512,2.0,2.0,2.0,True,1.0,1663.0,0.0,590.0,4.0,45.82591600728847,FCL collision scan exceeded end-to-end budget,583.1664239999554,3710.0103170000693,,,4293.176741000025,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+CCBS,0,False,False,native_failure,99e7ebe029bf709454efc59a2c70eadefc1df8645dcd3e50affe2908ec2dcb92,20,5000.0,Warehouse,11000,continuous,4568.100374999631,3.0,,"Soulution found: false
+Runtime: 3.6193
+Makespan: 56.547
+Flowtime: 659.152
+Initial Cost: 645.414
+Collision Checking Time: 2.91085
+HL expanded: 5752
+LL searches: 66026
+LL expanded(avg): 83.3953
+
+CCBS unsolved
+",False,4568.121663000056,process_start_to_validated_output,CCBS,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+CR-PR,0,False,False,timeout,99e7ebe029bf709454efc59a2c70eadefc1df8645dcd3e50affe2908ec2dcb92,20,5000.0,Warehouse,11000,continuous,,,,,,5066.337218000172,process_start_to_validated_output,full,fcl,v39_reconstruction,0.7.0.8,False,32.0,424.534845819383,319.7047931344413,09173b587ac4d543decd553e2b512b1d2b0129eecc8fbab244fc05b848f3bb0c,1.0,1.0,1.0,True,0.0,4700.0,0.0,570.0,4.0,235.31381201519252,FCL collision scan exceeded end-to-end budget,2022.1723650001877,2252.7563979997467,,,4274.928762999934,,,,,,,,,,,,,,,,,,,,,,,,,,,,

@@ -83,12 +83,30 @@ def local_conflict_contribution(
                   for j in range(len(paths)) if j != target))
 
 
-def select_target_agent(paths: np.ndarray, env: Environment, radius: float, dt: float) -> int:
-    contributions=np.array([_obstacle_penalty_for_path(p,env,radius,dt) for p in paths])
+def select_target_agent(paths: np.ndarray, env: Environment, radius: float, dt: float,
+                        goal_from=None) -> int:
+    # A goal-held agent cannot move after its frozen arrival. In active mode
+    # charge conflicts to each target only over its editable motion prefix.
+    if goal_from is None:
+        contributions=np.array([_obstacle_penalty_for_path(p,env,radius,dt) for p in paths])
+        for i in range(len(paths)):
+            for j in range(i+1,len(paths)):
+                value=_pair_penalty(paths[i],paths[j],radius,dt)
+                contributions[i]+=value; contributions[j]+=value
+        return int(np.argmax(contributions))
+    holds=np.asarray(goal_from,dtype=int)
+    contributions=np.array([_obstacle_penalty_for_path(p[:h+1],env,radius,dt) if h>0 else 0.
+                            for p,h in zip(paths,holds)])
     for i in range(len(paths)):
         for j in range(i+1,len(paths)):
-            value=_pair_penalty(paths[i],paths[j],radius,dt)
-            contributions[i]+=value; contributions[j]+=value
+            h=max(holds[i],holds[j])
+            if h==0: continue
+            a,b=paths[i,:h+1],paths[j,:h+1]
+            wp=np.maximum(0,2*radius-np.linalg.norm(a-b,axis=-1))
+            sp=np.maximum(0,2*radius-synchronized_distances(a,b))
+            for idx in (i,j):
+                k=holds[idx]
+                if k>0: contributions[idx]+=dt*(wp[:k+1].sum()+sp[:k].sum())
     return int(np.argmax(contributions))
 
 

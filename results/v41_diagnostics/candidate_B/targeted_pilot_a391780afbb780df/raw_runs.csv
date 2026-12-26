@@ -1,0 +1,89 @@
+method,seed,success,strict_success,status,instance_hash,n_agents,timeout_ms,env_name,instance_id,domain,native_ms,returncode,stderr,stdout,native_success,t_e2e_ms,timing_scope,ablation,native_cost,native_cost_kind,native_status,representation_ms,native_search_ms,geometry_ok,endpoint_ok,kinematic_ok,valid_output,colliding_pairs,obstacle_hits,max_start_error_m,max_goal_error_m,max_speed_excess_m_s,max_acc_excess_m_s2,speed_violating_agents,acc_violating_agents,speed_violating_samples,acc_violating_samples,velocity_samples,acceleration_samples,validation_agents,validation_ms,soc,soc_ratio,makespan,trajectory_file,native_ml_inference_ok,native_ml_candidates,native_iterations,collision_backend,map_profile,fcl_version,initial_geometry_ok,initial_colliding_pairs,warm_start_soc,straight_line_soc_lb,warm_start_hash,candidate_count,relink_skips,fallback_attempts,relink_fallback,accepted_candidates,fcl_queries,fcl_boundary_resolutions,fcl_cache_hits,fcl_scans,fcl_query_ms,error,t_init_ms,t_res_ms,t_solver_e2e_ms
+CBSH2-RTC,0,False,False,native_failure,9cb5ddf75bf7bff7bddb905f75d7c9fc65e0a29367bcb284e24ddd826b35cefa,20,5000.0,Narrow,11000,lattice,4700.0370659998225,3.0,,"WDG+GR+GC+T+BP with AStar          : Timeout,-1,4.33716,2322,895284,202,158,180,
+
+native_unsolved
+",False,4700.055325999983,process_start_to_validated_output,CBSH2-RTC,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+CCBS,0,False,False,native_failure,9cb5ddf75bf7bff7bddb905f75d7c9fc65e0a29367bcb284e24ddd826b35cefa,20,5000.0,Narrow,11000,lattice,4560.134039999866,3.0,,"Soulution found: false
+Runtime: 4.3469
+Makespan: 20
+Flowtime: 189.702
+Initial Cost: 158
+Collision Checking Time: 3.63975
+HL expanded: 14086
+LL searches: 242120
+LL expanded(avg): 26.4142
+
+CCBS unsolved
+",False,4560.1647769999545,process_start_to_validated_output,CCBS,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+EECBS,0,True,False,success,9cb5ddf75bf7bff7bddb905f75d7c9fc65e0a29367bcb284e24ddd826b35cefa,20,5000.0,Narrow,11000,lattice,180.59767100021418,0.0,,"WDG+R+C+T+BP with AStar            : Succeed,215,0.012631,9,8662,180,158,180,
+
+",True,207.12798500017016,process_start_to_validated_output,EECBS,215.0,sum_arrival_steps,solved,16.049246999955358,16.870294000000285,True,True,False,True,0.0,0.0,0.0,0.0,1.5631940186722204e-13,198.00000000000017,0.0,20.0,0.0,112.0,40800.0,40780.0,20.0,21.410878000097,164.89999999999998,1.4820016968197898,20.400000000000002,outputs/v41_candidate_b/runs/targeted_pilot_a391780afbb780df/trajectories/Narrow_N20_i11000_EECBS_s0.npz,,,,,,,,,,,,,,,,,,,,,,,,,
+ISS-MAPF-LNS,0,True,False,success,9cb5ddf75bf7bff7bddb905f75d7c9fc65e0a29367bcb284e24ddd826b35cefa,20,5000.0,Narrow,11000,lattice,4584.969115000149,0.0,,"ISS_ML_PREDICTION_OK candidates=30
+LNS(PP;PP): runtime = 4.31444, iterations = 10780, solution cost = 205, initial solution cost = 261, failed iterations = 10773
+
+",True,4612.394661000053,process_start_to_validated_output,ISS-MAPF-LNS,205.0,sum_arrival_steps,solved,26.77329199968881,4345.324372999585,True,True,False,True,0.0,0.0,0.0,0.0,1.5631940186722204e-13,197.99999999999574,0.0,20.0,0.0,92.0,37400.0,37380.0,20.0,21.751299999777984,156.39999999999998,1.4056098567775326,18.7,outputs/v41_candidate_b/runs/targeted_pilot_a391780afbb780df/trajectories/Narrow_N20_i11000_ISS-MAPF-LNS_s0.npz,True,30.0,10780.0,,,,,,,,,,,,,,,,,,,,,,
+LaCAM,0,True,False,success,9cb5ddf75bf7bff7bddb905f75d7c9fc65e0a29367bcb284e24ddd826b35cefa,20,5000.0,Narrow,11000,lattice,212.63301799990586,0.0,,"
+",True,244.59438599978967,process_start_to_validated_output,LaCAM,386.0,sum_arrival_steps,solved,16.780733999894437,13.514386000224476,True,True,False,True,0.0,0.0,0.0,0.0,1.5631940186722204e-13,198.00000000003126,0.0,20.0,0.0,205.0,49300.0,49280.0,20.0,25.939717999790446,255.0,2.2917552012677165,24.650000000000002,outputs/v41_candidate_b/runs/targeted_pilot_a391780afbb780df/trajectories/Narrow_N20_i11000_LaCAM_s0.npz,,,,,,,,,,,,,,,,,,,,,,,,,
+MAPF-LNS2,0,True,False,success,9cb5ddf75bf7bff7bddb905f75d7c9fc65e0a29367bcb284e24ddd826b35cefa,20,5000.0,Narrow,11000,lattice,4546.812255000077,0.0,,"	InitLNS(PP): runtime = 0.00213862, iterations = 4, colliding pairs = 0, initial colliding pairs = 8, solution cost = 236, initial solution cost = 225, failed iterations = 0
+LNS(PP;PP): runtime = 4.36324, iterations = 19701, solution cost = 205, initial solution cost = 236, failed iterations = 19691
+
+",True,4573.954189999768,process_start_to_validated_output,MAPF-LNS2,205.0,sum_arrival_steps,solved,18.44221800001833,4369.7436319998815,True,True,False,True,0.0,0.0,0.0,0.0,1.5631940186722204e-13,197.99999999999574,0.0,20.0,0.0,93.0,40800.0,40780.0,20.0,21.113865000188525,163.2,1.4667233288113384,20.400000000000002,outputs/v41_candidate_b/runs/targeted_pilot_a391780afbb780df/trajectories/Narrow_N20_i11000_MAPF-LNS2_s0.npz,,,4.0,,,,,,,,,,,,,,,,,,,,,,
+CR-PR,0,False,False,timeout,9cb5ddf75bf7bff7bddb905f75d7c9fc65e0a29367bcb284e24ddd826b35cefa,20,5000.0,Narrow,11000,lattice,,,,,,5030.805608000264,process_start_to_validated_output,full,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,fcl,v39_reconstruction,0.7.0.8,False,44.0,119.55615457256297,111.26842860831871,9828376ea89ca047b310f7bb3a22f740a55d7776046719c7b4633d50fdb96e6d,7.0,7.0,7.0,True,1.0,2797.0,0.0,13220.0,69.0,79.67981697538562,FCL collision scan exceeded end-to-end budget,264.4474389999232,4237.946180000108,4502.393619000031
+CBSH2-RTC,0,True,False,success,129b56a24193f0a48132c4e1fbfa2cc14b89b16a83be237466bba0fac457096e,20,5000.0,Office,11000,lattice,643.9591380003549,0.0,,"WDG+GR+GC+T+BP with AStar          : Optimal,835,0.006528,2,1881,835,834,835,
+
+",True,985.0360000000364,process_start_to_validated_output,CBSH2-RTC,835.0,sum_arrival_steps,solved,395.84097399983875,19.395314999655966,True,True,False,True,0.0,0.0,0.0,0.0,5.115907697472721e-13,139.42135623733162,0.0,20.0,0.0,291.0,159800.0,159780.0,20.0,325.4055369998241,708.8999999999999,1.3116796156179855,79.9,outputs/v41_candidate_b/runs/targeted_pilot_a391780afbb780df/trajectories/Office_N20_i11000_CBSH2-RTC_s0.npz,,,,,,,,,,,,,,,,,,,,,,,,,
+CCBS,0,False,False,native_failure,129b56a24193f0a48132c4e1fbfa2cc14b89b16a83be237466bba0fac457096e,20,5000.0,Office,11000,lattice,4635.931478000202,3.0,,"Soulution found: false
+Runtime: 3.87234
+Makespan: 94
+Flowtime: 834
+Initial Cost: 834
+Collision Checking Time: 2.4327
+HL expanded: 7001
+LL searches: 35436
+LL expanded(avg): 129.59
+
+CCBS unsolved
+",False,4635.961495000174,process_start_to_validated_output,CCBS,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+EECBS,0,True,False,success,129b56a24193f0a48132c4e1fbfa2cc14b89b16a83be237466bba0fac457096e,20,5000.0,Office,11000,lattice,706.7943130000458,0.0,,"WDG+R+C+T+BP with AStar            : Succeed,835,0.011777,1,1284,834,834,834,
+
+",True,1039.5484529999521,process_start_to_validated_output,EECBS,835.0,sum_arrival_steps,solved,409.96109399975467,42.78915299983055,True,True,False,True,0.0,0.0,0.0,0.0,5.115907697472721e-13,139.42135623733162,0.0,20.0,0.0,305.0,159800.0,159780.0,20.0,316.37682000018685,708.8999999999999,1.3116796156179855,79.9,outputs/v41_candidate_b/runs/targeted_pilot_a391780afbb780df/trajectories/Office_N20_i11000_EECBS_s0.npz,,,,,,,,,,,,,,,,,,,,,,,,,
+ISS-MAPF-LNS,0,False,False,timeout,129b56a24193f0a48132c4e1fbfa2cc14b89b16a83be237466bba0fac457096e,20,5000.0,Office,11000,lattice,4981.429368000136,124.0,,"ISS_ML_PREDICTION_OK candidates=30
+
+native_timeout
+",,4981.460108000192,process_start_to_validated_output,ISS-MAPF-LNS,,,,,,,,,,,,,,,,,,,,,,,,,,,,True,30.0,,,,,,,,,,,,,,,,,,,,,,,
+LaCAM,0,True,False,success,129b56a24193f0a48132c4e1fbfa2cc14b89b16a83be237466bba0fac457096e,20,5000.0,Office,11000,lattice,725.6935330001397,0.0,,"
+",True,1071.5258740001445,process_start_to_validated_output,LaCAM,902.0,sum_arrival_steps,solved,487.389543000063,13.848991000031674,True,True,False,True,0.0,0.0,0.0,0.0,5.115907697472721e-13,198.00000000003126,0.0,20.0,0.0,273.0,159800.0,159780.0,20.0,331.0846210001728,714.0,1.3211161596152374,79.9,outputs/v41_candidate_b/runs/targeted_pilot_a391780afbb780df/trajectories/Office_N20_i11000_LaCAM_s0.npz,,,,,,,,,,,,,,,,,,,,,,,,,
+MAPF-LNS2,0,True,False,success,129b56a24193f0a48132c4e1fbfa2cc14b89b16a83be237466bba0fac457096e,20,5000.0,Office,11000,lattice,4600.553170999774,0.0,,"LNS(PP;PP): runtime = 4.01107, iterations = 3420, solution cost = 835, initial solution cost = 835, failed iterations = 3419
+
+",True,4943.696983999871,process_start_to_validated_output,MAPF-LNS2,835.0,sum_arrival_steps,solved,381.3028300000951,4027.082016999884,True,True,False,True,0.0,0.0,0.0,0.0,5.115907697472721e-13,139.42135623733162,0.0,20.0,0.0,306.0,159800.0,159780.0,20.0,326.4234490002309,708.8999999999999,1.3116796156179855,79.9,outputs/v41_candidate_b/runs/targeted_pilot_a391780afbb780df/trajectories/Office_N20_i11000_MAPF-LNS2_s0.npz,,,3420.0,,,,,,,,,,,,,,,,,,,,,,
+CR-PR,0,False,False,initialization_failure,129b56a24193f0a48132c4e1fbfa2cc14b89b16a83be237466bba0fac457096e,20,5000.0,Office,11000,lattice,,,,,,850.1071679997949,process_start_to_validated_output,full,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,fcl,v39_reconstruction,0.7.0.8,,,,,,,,,,,,,,,,RRT* failed to find an obstacle-free fallback path; increase rrt_max_iter or relax the instance.,386.9172569998227,0.0,386.9172569998227
+CBSH2-RTC,0,True,False,success,88146898e54123381ec8ce029fc8b7c8aa8d7a20bfe06bb4d44ee1279eb64677,20,5000.0,Warehouse,11000,lattice,241.78931899996314,0.0,,"WDG+GR+GC+T+BP with AStar          : Optimal,420,0.006069,3,2919,420,409,420,
+
+",True,1030.8441400002266,process_start_to_validated_output,CBSH2-RTC,420.0,sum_arrival_steps,solved,53.570095999930345,11.817136999979994,True,True,False,True,0.0,0.0,0.0,0.0,1.5631940186722204e-13,198.00000000003126,0.0,20.0,0.0,76.0,73100.0,73080.0,20.0,770.7847259998744,352.75,1.3411434495299206,36.550000000000004,outputs/v41_candidate_b/runs/targeted_pilot_a391780afbb780df/trajectories/Warehouse_N20_i11000_CBSH2-RTC_s0.npz,,,,,,,,,,,,,,,,,,,,,,,,,
+CCBS,0,False,False,native_failure,88146898e54123381ec8ce029fc8b7c8aa8d7a20bfe06bb4d44ee1279eb64677,20,5000.0,Warehouse,11000,lattice,4539.977249999993,3.0,,"Soulution found: false
+Runtime: 4.32704
+Makespan: 43
+Flowtime: 418.704
+Initial Cost: 409
+Collision Checking Time: 1.77999
+HL expanded: 4007
+LL searches: 18000
+LL expanded(avg): 23.3436
+
+CCBS unsolved
+",False,4540.024578000157,process_start_to_validated_output,CCBS,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+EECBS,0,True,False,success,88146898e54123381ec8ce029fc8b7c8aa8d7a20bfe06bb4d44ee1279eb64677,20,5000.0,Warehouse,11000,lattice,272.4987729998247,0.0,,"WDG+R+C+T+BP with AStar            : Succeed,420,0.026917,2,31283,417,409,417,
+
+",True,1218.1348409999373,process_start_to_validated_output,EECBS,420.0,sum_arrival_steps,solved,52.71967599992422,31.07809199991607,True,True,False,True,0.0,0.0,0.0,0.0,1.5631940186722204e-13,198.00000000003126,0.0,20.0,0.0,87.0,73100.0,73080.0,20.0,934.6416489997864,352.75,1.3411434495299206,36.550000000000004,outputs/v41_candidate_b/runs/targeted_pilot_a391780afbb780df/trajectories/Warehouse_N20_i11000_EECBS_s0.npz,,,,,,,,,,,,,,,,,,,,,,,,,
+ISS-MAPF-LNS,0,False,False,timeout,88146898e54123381ec8ce029fc8b7c8aa8d7a20bfe06bb4d44ee1279eb64677,20,5000.0,Warehouse,11000,lattice,4598.766522999995,0.0,,"ISS_ML_PREDICTION_OK candidates=30
+LNS(PP;PP): runtime = 4.32536, iterations = 7419, solution cost = 420, initial solution cost = 423, failed iterations = 7415
+
+",True,5353.288661000079,process_start_to_validated_output,ISS-MAPF-LNS,420.0,sum_arrival_steps,solved,49.89140199995745,4356.591996000134,True,True,False,True,0.0,0.0,0.0,0.0,1.5631940186722204e-13,139.42135623733162,0.0,20.0,0.0,80.0,73100.0,73080.0,20.0,743.1171330003963,351.04999999999995,1.334680107604475,36.550000000000004,outputs/v41_candidate_b/runs/targeted_pilot_a391780afbb780df/trajectories/Warehouse_N20_i11000_ISS-MAPF-LNS_s0.npz,True,30.0,7419.0,,,,,,,,,,,,,,,,,,,,,,
+LaCAM,0,False,False,timeout,88146898e54123381ec8ce029fc8b7c8aa8d7a20bfe06bb4d44ee1279eb64677,20,5000.0,Warehouse,11000,lattice,,,,"
+native_timeout
+",,5004.677049999827,process_start_to_validated_output,LaCAM,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+MAPF-LNS2,0,False,False,timeout,88146898e54123381ec8ce029fc8b7c8aa8d7a20bfe06bb4d44ee1279eb64677,20,5000.0,Warehouse,11000,lattice,4578.798556000038,0.0,,"	InitLNS(PP): runtime = 0.0028688, iterations = 3, colliding pairs = 0, initial colliding pairs = 3, solution cost = 473, initial solution cost = 455, failed iterations = 0
+LNS(PP;PP): runtime = 4.34032, iterations = 9801, solution cost = 420, initial solution cost = 473, failed iterations = 9796
+
+",True,5751.216543000282,process_start_to_validated_output,MAPF-LNS2,420.0,sum_arrival_steps,solved,45.03414200007683,4349.279077000119,True,True,False,True,0.0,0.0,0.0,0.0,1.5631940186722204e-13,139.42135623733162,0.0,20.0,0.0,74.0,73100.0,73080.0,20.0,1157.3263860000225,349.35,1.3282167656790298,36.550000000000004,outputs/v41_candidate_b/runs/targeted_pilot_a391780afbb780df/trajectories/Warehouse_N20_i11000_MAPF-LNS2_s0.npz,,,3.0,,,,,,,,,,,,,,,,,,,,,,
+CR-PR,0,False,False,timeout,88146898e54123381ec8ce029fc8b7c8aa8d7a20bfe06bb4d44ee1279eb64677,20,5000.0,Warehouse,11000,lattice,,,,,,5024.360381999941,process_start_to_validated_output,full,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,fcl,v39_reconstruction,0.7.0.8,False,26.0,372.46597928186947,263.02182672826024,a7bfe157e4f5c6534813815a9e2553f7e91c1aaf2dd996df68ca506fe80ebde5,1.0,1.0,1.0,True,0.0,4748.0,124.0,1520.0,9.0,156.8667830006234,FCL collision scan exceeded end-to-end budget,1397.2512919999645,3121.610669999882,4518.861961999846

@@ -1,6 +1,6 @@
 # CR-PR Framework
 
-A pure Python + NumPy/SciPy implementation of **CR-PR (Collision Repair via Path Relinking)** for continuous multi-agent path planning in 2D environments.
+A Python + NumPy/SciPy framework with a compiled FCL backend and native baseline adapters for **CR-PR (Collision Repair via Path Relinking)** for continuous multi-agent path planning in 2D environments.
 
 This repository includes:
 
@@ -14,6 +14,19 @@ This repository includes:
 - experiment aggregation utilities for instance-level and condition-level reporting
 - benchmark scripts for reproducible runs and paper-style tables
 
+
+## SWEVO V41 engineering revision
+
+**Not submission-ready; formal experiment gate remains closed.** This revision
+integrates pinned native CBSH2-RTC, EECBS, LaCAM, radius-corrected CCBS,
+MAPF-LNS2 and learned ISS-MAPF-LNS, with real FCL and independent geometry,
+endpoint and kinematic checks. The prior v39 numbers are historical, not
+verified V41 results. Start with [V41 revision status](V41_REVISION.md),
+[installation and protocol](NATIVE_BASELINES.md), and
+[method/manuscript alignment](V41_METHOD_ALIGNMENT.md). Use
+`config_v41.yaml` for the new diagnostic configuration; old configurations
+and prior evidence are preserved. Formal runs require `--allow-formal`
+after pilot review.
 
 ## Repository Structure
 

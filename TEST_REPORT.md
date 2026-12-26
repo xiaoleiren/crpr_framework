@@ -1,5 +1,7 @@
 # Verification report — 2026-12-27
 
+> Historical revision note. For the latest V41 integration, see [V41_REVISION.md](V41_REVISION.md), [NATIVE_BASELINES.md](NATIVE_BASELINES.md) and the V41 diagnostic results. Prior counts and limitations below describe earlier versions.
+
 Base remote: xiaoleiren/crpr_framework main d1fbe3e68ef9bbd0906db1212ca9b80aaec09d1c.
 
 - Python 3.12, installed requirements, pytest 9.2.0.

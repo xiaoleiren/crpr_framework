@@ -1,4 +1,6 @@
 # SWEVO resubmission experiment gate
+
+> Historical revision note. For the latest V41 integration, see [V41_REVISION.md](V41_REVISION.md), [NATIVE_BASELINES.md](NATIVE_BASELINES.md) and the V41 diagnostic results. Prior counts and limitations below describe earlier versions.
 Base: xiaoleiren/crpr_framework main d1fbe3e68ef9bbd0906db1212ca9b80aaec09d1c.
 The current public repository is a NumPy implementation with rectangular maps.
 Only N=2 result artifacts are present. It is not established that this was

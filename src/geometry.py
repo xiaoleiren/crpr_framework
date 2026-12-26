@@ -245,6 +245,22 @@ def rect_escape(point: np.ndarray, rect: Obstacle) -> tuple[float, np.ndarray]:
     return d, delta/d
 
 
+def escape_batch(points, obstacle):
+    """Vectorized signed clearance and outward normal, same ties as rect_escape."""
+    p=np.asarray(points,dtype=float)
+    if isinstance(obstacle,Circle):
+        delta=p-obstacle.center; d=np.linalg.norm(delta,axis=-1)
+        normal=np.divide(delta,d[...,None],out=np.zeros_like(delta),where=d[...,None]>0)
+        normal[d==0]=[1.,0.]
+        return d-obstacle.radius,normal
+    lo=np.array([obstacle.xmin,obstacle.ymin]); hi=np.array([obstacle.xmax,obstacle.ymax])
+    delta=p-np.clip(p,lo,hi); d=np.linalg.norm(delta,axis=-1)
+    ds=np.stack((p[...,0]-lo[0],hi[0]-p[...,0],p[...,1]-lo[1],hi[1]-p[...,1]),axis=-1)
+    idx=np.argmin(ds,axis=-1); normals=np.array([[-1,0],[1,0],[0,-1],[0,1]],dtype=float)
+    normal=np.divide(delta,d[...,None],out=np.zeros_like(delta),where=d[...,None]>0)
+    return np.where(d>0,d,-np.min(ds,axis=-1)),np.where((d>0)[...,None],normal,normals[idx])
+
+
 def synchronized_distances(a: np.ndarray, b: np.ndarray) -> np.ndarray:
     """Minimum centre distance at the SAME interpolated time in each interval."""
     q = a[..., :-1, :] - b[..., :-1, :]

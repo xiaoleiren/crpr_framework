@@ -6,7 +6,7 @@ grid/roadmap construction, native search and conversion happen inside the
 timed subprocess. This harness does NOT implement CBSH2/EECBS/LaCAM/CCBS/LNS2.
 """
 from __future__ import annotations
-import argparse, json, subprocess, time, tempfile
+import argparse, json, subprocess, time, tempfile, os, signal, re
 from pathlib import Path
 import numpy as np
 from src.environment import Environment
@@ -34,25 +34,36 @@ def run_external(instance, command, method, timeout_s, seed, trajectory_out=None
         instance_hash=hashlib.sha256(starts.tobytes()+goals.tobytes()).hexdigest(),
         n_agents=len(starts),timeout_ms=timeout_s*1000)
     if case is not None:
-        result.update(instance_hash=case["instance_hash"],env_name=case["env_name"],instance_id=case["instance_id"])
+        result.update(instance_hash=case["instance_hash"],env_name=case["env_name"],instance_id=case["instance_id"],domain=case.get("domain","continuous"))
     with tempfile.TemporaryDirectory() as tmp:
         # Supply identical raw geometry ONLY: no solution/warm-start leakage to whole planners.
         raw=Path(tmp)/'instance.npz'; output=Path(tmp)/'solution.npz'
         np.savez(raw,starts=starts,goals=goals,bounds=bounds,radius=radius,dt=dt,
-                 **obstacle_arrays(env),v_max=vmax,a_max=amax)
+                 **obstacle_arrays(env),v_max=vmax,a_max=amax,domain=case.get("domain","continuous") if case is not None else "continuous")
         t=time.perf_counter()
         try:
-            process=subprocess.run([*command,'--instance',str(raw),'--output',str(output),
-                   '--timeout-s',str(timeout_s),'--seed',str(seed)],timeout=timeout_s,
-                   capture_output=True,text=True)
+            with subprocess.Popen([*command,'--instance',str(raw),'--output',str(output),
+                   '--timeout-s',str(timeout_s),'--seed',str(seed)],stdout=subprocess.PIPE,
+                   stderr=subprocess.PIPE,text=True,start_new_session=True,
+                   env={**os.environ,"CRPR_DEADLINE_MONOTONIC":str(t+timeout_s),
+                        "OMP_NUM_THREADS":"1","OPENBLAS_NUM_THREADS":"1","MKL_NUM_THREADS":"1"}) as process:
+                try:
+                    stdout,stderr=process.communicate(timeout=timeout_s)
+                except subprocess.TimeoutExpired:
+                    try: os.killpg(process.pid,signal.SIGKILL)
+                    except ProcessLookupError: pass
+                    stdout,stderr=process.communicate()
+                    result.update(stdout=stdout[-2000:],stderr=stderr[-2000:])
+                    raise
             native_ms=(time.perf_counter()-t)*1000
-            result.update(native_ms=native_ms,returncode=process.returncode,stderr=process.stderr[-2000:])
+            result.update(native_ms=native_ms,returncode=process.returncode,stderr=stderr[-2000:],stdout=stdout[-2000:])
             if process.returncode or not output.exists():
-                result['status']='native_failure'
+                result['status']='timeout' if process.returncode==124 else 'native_failure'
+                if process.returncode==3: result['native_success']=False
             else:
                 with np.load(output,allow_pickle=False) as data:
                     paths=data['paths']
-                    for key in ("native_success","native_cost","native_cost_kind","native_status"):
+                    for key in ("native_success","native_cost","native_cost_kind","native_status","representation_ms","native_search_ms","native_ml_inference_ok","native_ml_candidates","native_iterations","native_action_pair_conflicts","native_action_obstacle_hits","native_action_geometry_ok"):
                         if key in data.files:
                             result[key] = data[key].item()
                     if float(data['dt'])!=dt:
@@ -66,15 +77,18 @@ def run_external(instance, command, method, timeout_s, seed, trajectory_out=None
                                   makespan=compute_makespan(paths,goals,dt))
                 result['success']=bool(metrics['geometry_ok'] and metrics['endpoint_ok'])
                 result['strict_success']=result['success'] and metrics['kinematic_ok']
-                if result.get('native_success') is False:
+                if result.get('native_success') is False or result.get('native_action_geometry_ok') is False:
                     result.update(success=False,strict_success=False)
                 result['status']='success' if result['success'] else 'invalid'
         except subprocess.TimeoutExpired:
             result['status']='timeout'
         except (OSError,ValueError,KeyError) as exc:
             result.update(status='adapter_error',error=str(exc))
+        inferred=re.search(r'ISS_ML_PREDICTION_OK candidates=(\d+)',result.get('stdout',''))
+        if inferred: result.update(native_ml_inference_ok=True,native_ml_candidates=int(inferred[1]))
         ms=(time.perf_counter()-t)*1000
         result['t_e2e_ms']=ms
+        result['timing_scope']='process_start_to_validated_output'
         if ms>timeout_s*1000:
             result.update(success=False,strict_success=False,status='timeout')
         # Artifact persistence is not part of search/validation time.

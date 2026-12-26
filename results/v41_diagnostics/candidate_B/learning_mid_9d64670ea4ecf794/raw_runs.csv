@@ -1,0 +1,23 @@
+method,seed,success,strict_success,status,instance_hash,n_agents,timeout_ms,env_name,instance_id,domain,native_ms,returncode,stderr,stdout,t_e2e_ms,timing_scope,ablation,native_success,native_cost,native_cost_kind,native_status,representation_ms,native_search_ms,native_iterations,geometry_ok,endpoint_ok,kinematic_ok,valid_output,colliding_pairs,obstacle_hits,max_start_error_m,max_goal_error_m,max_speed_excess_m_s,max_acc_excess_m_s2,speed_violating_agents,acc_violating_agents,speed_violating_samples,acc_violating_samples,velocity_samples,acceleration_samples,validation_agents,validation_ms,soc,soc_ratio,makespan,trajectory_file,native_ml_inference_ok,native_ml_candidates
+ISS-MAPF-LNS,0,False,False,timeout,bc2a41b60634dc8eab4029072edb63a315d2afbb6fa34292b0405ab9c78c9cc4,50,5000.0,Narrow,11000,lattice,4995.8437440000125,124,,"
+native_timeout
+",4995.908406000126,process_start_to_validated_output,ISS-MAPF-LNS,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+MAPF-LNS2,0,True,False,success,bc2a41b60634dc8eab4029072edb63a315d2afbb6fa34292b0405ab9c78c9cc4,50,5000.0,Narrow,11000,lattice,4636.9120119998115,0,,"	InitLNS(PP): runtime = 0.348909, iterations = 40, colliding pairs = 0, initial colliding pairs = 69, solution cost = 1406, initial solution cost = 805, failed iterations = 26
+LNS(PP;PP): runtime = 4.32806, iterations = 5026, solution cost = 971, initial solution cost = 1406, failed iterations = 4998
+
+",4867.623232999904,process_start_to_validated_output,MAPF-LNS2,True,971.0,sum_arrival_steps,solved,19.460953999896446,4340.457455999967,40.0,True,True,False,True,0.0,0.0,0.0,0.0,1.5631940186722204e-13,198.00000000003126,0.0,50.0,0.0,490.0,182750.0,182700.0,50.0,205.8566260002408,542.3,1.723009662379143,36.550000000000004,outputs/v41_candidate_b/runs/learning_mid_9d64670ea4ecf794/trajectories/Narrow_N50_i11000_MAPF-LNS2_s0.npz,,
+ISS-MAPF-LNS,0,False,False,timeout,8d7ef092749c9afc709dcf67ae0757dc452a91d209fec8501692971459ef3040,50,5000.0,Office,11000,lattice,4994.202618000145,124,,"ISS_ML_PREDICTION_OK candidates=30
+
+native_timeout
+",4994.231508000212,process_start_to_validated_output,ISS-MAPF-LNS,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,True,30.0
+MAPF-LNS2,0,False,False,timeout,8d7ef092749c9afc709dcf67ae0757dc452a91d209fec8501692971459ef3040,50,5000.0,Office,11000,lattice,4733.049323000159,0,,"LNS(PP;PP): runtime = 3.93093, iterations = 1496, solution cost = 1771, initial solution cost = 1804, failed iterations = 1490
+
+",5595.62562300016,process_start_to_validated_output,MAPF-LNS2,True,1771.0,sum_arrival_steps,solved,427.0055179999872,3984.8359060001712,1496.0,True,True,False,True,0.0,0.0,0.0,0.0,5.115907697472721e-13,139.42135623733162,0.0,50.0,0.0,676.0,365500.0,365450.0,50.0,827.7889010000763,1505.35,1.3120580125873313,73.10000000000001,outputs/v41_candidate_b/runs/learning_mid_9d64670ea4ecf794/trajectories/Office_N50_i11000_MAPF-LNS2_s0.npz,,
+ISS-MAPF-LNS,0,False,False,timeout,6dfcf01e20bc19b5c887b7058ac8de5badd28278a62b2f2b8931b23505a16032,50,5000.0,Warehouse,11000,lattice,4754.823642000247,0,,"ISS_ML_PREDICTION_OK candidates=30
+LNS(PP;PP): runtime = 4.30608, iterations = 2330, solution cost = 1235, initial solution cost = 1374, failed iterations = 2296
+
+",7644.556847000331,process_start_to_validated_output,ISS-MAPF-LNS,True,1235.0,sum_arrival_steps,solved,54.31294299978617,4446.140348999961,2330.0,True,True,False,True,0.0,0.0,0.0,0.0,1.5631940186722204e-13,198.00000000003126,0.0,50.0,0.0,286.0,178500.0,178450.0,50.0,2861.9664319999174,1030.1999999999998,1.4579941377157437,35.7,outputs/v41_candidate_b/runs/learning_mid_9d64670ea4ecf794/trajectories/Warehouse_N50_i11000_ISS-MAPF-LNS_s0.npz,True,30.0
+MAPF-LNS2,0,False,False,timeout,6dfcf01e20bc19b5c887b7058ac8de5badd28278a62b2f2b8931b23505a16032,50,5000.0,Warehouse,11000,lattice,4686.237047000304,0,,"	InitLNS(PP): runtime = 0.0276341, iterations = 2, colliding pairs = 0, initial colliding pairs = 1, solution cost = 1446, initial solution cost = 1379, failed iterations = 0
+LNS(PP;PP): runtime = 4.27201, iterations = 2070, solution cost = 1221, initial solution cost = 1446, failed iterations = 2037
+
+",6834.318017999976,process_start_to_validated_output,MAPF-LNS2,True,1221.0,sum_arrival_steps,solved,97.84417099990605,4297.521180000331,2.0,True,True,False,True,0.0,0.0,0.0,0.0,1.5631940186722204e-13,197.99999999999574,0.0,50.0,0.0,302.0,191250.0,191200.0,50.0,2123.0126649998056,1023.4000000000001,1.448370414034452,38.25,outputs/v41_candidate_b/runs/learning_mid_9d64670ea4ecf794/trajectories/Warehouse_N50_i11000_MAPF-LNS2_s0.npz,,

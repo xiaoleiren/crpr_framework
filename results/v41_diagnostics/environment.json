@@ -1,0 +1,19 @@
+{
+  "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "machine": "x86_64",
+  "python": "3.12.16",
+  "packages": {
+    "numpy": "2.3.5",
+    "scipy": "1.17.0",
+    "pandas": "2.2.3",
+    "python-fcl": "0.7.0.8",
+    "lightgbm": "4.6.0",
+    "pytest": "9.2.0"
+  },
+  "compiler": "g++ (Debian 14.2.0-19) 14.2.0",
+  "cmake": "cmake version 3.31.6",
+  "boost": "1.83.0",
+  "eigen": "3.4.0",
+  "threads": "one per trial; sequential after builds",
+  "cpu": "INTEL(R) XEON(R) PLATINUM 8573C"
+}
