@@ -106,3 +106,35 @@ adapter developers **must** consume both rectangles and circles if present
 and validate the complete continuous geometry. The provided local
 priority-delay adapter is updated to load circles; any third-party adapter
 not supporting them must not be treated as a matched v39 experiment.
+
+## Follow-up engineering variant
+
+The initial [actual pilot](results/fcl_reconstruction_initial/REPORT.md)
+failed the pilot gate. Instead of changing the threshold or hiding timeouts,
+the subsequent engineering revision vectorizes equivalent arc-length
+resampling and brute-force RRT* neighbour distances, uses conservative
+whole-path bounding-box pruning for FCL and obstacle surrogate calculations,
+and short-circuits the relinking clearance screen on a proven failure.
+The public full-minimum clearance diagnostic remains available. These
+optimizations retain the swept-geometry and strict endpoint acceptance rules.
+
+In addition, the explicitly opt-in `relink_fallback: true` policy in
+`config_fcl_followup.yaml` attempts one incumbent-path repair when the
+selected elite pair is rejected by the clearance screen. This differs from
+v39's no-fallback algorithm. It is not included by default, is logged with
+the number of skips/fallback attempts, and is evaluated under a different
+source fingerprint. It does not relax any collision, goal, or time-budget
+check. Run it separately:
+
+```sh
+python -m scripts.fcl_reproduction run --config config_fcl_followup.yaml \
+  --profile pilot --backends fcl --output outputs/fcl_followup
+```
+
+This follow-up is a combined engineering ablation, not an isolated causal
+effect of FCL or the fallback alone. The exact same 12 pilot instance hashes
+and seeds are used; each attempt retains its observed timing and failure
+status. The protocol and new results are separately stored under
+`results/fcl_reconstruction_followup/`. The initial raw pilot is preserved
+unchanged in the parent commit. The default v39 reconstruction config keeps
+`relink_fallback` disabled.

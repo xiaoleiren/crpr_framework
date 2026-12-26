@@ -1,0 +1,137 @@
+{
+  "backends": [
+    "fcl"
+  ],
+  "cases": [
+    {
+      "env_name": "Narrow",
+      "instance_hash": "5a7fd2fd7c31f0648718cce48daa2846e5d4ca86de4a4dad5cb9ae58bab1bf1d",
+      "instance_id": 10000,
+      "instance_seed": 215376152,
+      "n_agents": 20
+    },
+    {
+      "env_name": "Narrow",
+      "instance_hash": "3def7130e422ed8bf282e79221c1188a2d2d7ba0094494773ae7c83635e08041",
+      "instance_id": 10000,
+      "instance_seed": 198688523,
+      "n_agents": 50
+    },
+    {
+      "env_name": "Narrow",
+      "instance_hash": "e27d1d65f178fa451dc2352fa42613c7d97093adbb58fb5f6b74221eee3509c3",
+      "instance_id": 10000,
+      "instance_seed": 3652318435,
+      "n_agents": 80
+    },
+    {
+      "env_name": "Narrow",
+      "instance_hash": "f1d2c6925f983518ed0ff08c9e89845cb5b194a21f6a2bce7393354104b7b1dc",
+      "instance_id": 10000,
+      "instance_seed": 557624734,
+      "n_agents": 100
+    },
+    {
+      "env_name": "Office",
+      "instance_hash": "2f4c28932a1f4d9b4589f96e4032ad7d575e7f2866325a1c665c38e4936dd67f",
+      "instance_id": 10000,
+      "instance_seed": 1343463849,
+      "n_agents": 20
+    },
+    {
+      "env_name": "Office",
+      "instance_hash": "9138854a976a54585ee908e671df95fac8b3678c757496db30189c5905d47161",
+      "instance_id": 10000,
+      "instance_seed": 3881190120,
+      "n_agents": 50
+    },
+    {
+      "env_name": "Office",
+      "instance_hash": "3b65bc7a5efcb6a254c10d2c49e1ef9ad3530834f78fc5d83745ce25e9dd73e3",
+      "instance_id": 10000,
+      "instance_seed": 4004889201,
+      "n_agents": 80
+    },
+    {
+      "env_name": "Office",
+      "instance_hash": "e5ddc408e09eacd1f67b474805707d2390d3b54097ab065c16b21348ecdda54c",
+      "instance_id": 10000,
+      "instance_seed": 2937550969,
+      "n_agents": 100
+    },
+    {
+      "env_name": "Warehouse",
+      "instance_hash": "2ca6e684a0bc97f0a5cd642d176b2b49fa07b45aca9024bf88e667213f340635",
+      "instance_id": 10000,
+      "instance_seed": 789112404,
+      "n_agents": 20
+    },
+    {
+      "env_name": "Warehouse",
+      "instance_hash": "c2a1559c08da0c7fd027b81a420297eadfb9a09ad3b50db3a9829ce91ec1d7f3",
+      "instance_id": 10000,
+      "instance_seed": 138681698,
+      "n_agents": 50
+    },
+    {
+      "env_name": "Warehouse",
+      "instance_hash": "c2161c2f3daec85752abd16c072f00a1caa92f9dbbf58b5a5e7c1888c645be96",
+      "instance_id": 10000,
+      "instance_seed": 4179710806,
+      "n_agents": 80
+    },
+    {
+      "env_name": "Warehouse",
+      "instance_hash": "2b9d1e33c5a66980535d7b6a417962bea3b76fecd46342eae85c08233d9e2c5c",
+      "instance_id": 10000,
+      "instance_seed": 4117453381,
+      "n_agents": 100
+    }
+  ],
+  "config": {
+    "K": 10,
+    "a_max": 2.0,
+    "ablation": "full",
+    "beta": 0.5,
+    "cache_refresh_every": 10,
+    "collision_backend": "fcl",
+    "d_max": 0.05,
+    "delta_alpha": 0.01,
+    "dt": 0.01,
+    "elite_max": 15,
+    "epsilon": 0.001,
+    "init_noise_sigma": 0.05,
+    "map_profile": "v39_reconstruction",
+    "min_clearance_skip": 0.02,
+    "r_agent": 0.3,
+    "relink_fallback": true,
+    "rrt_goal_bias": 0.1,
+    "rrt_max_iter": 1000,
+    "rrt_neighbor_radius": 1.5,
+    "rrt_step_size": 0.75,
+    "seed": 0,
+    "timeout_s": 5.0,
+    "v_max": 1.0
+  },
+  "hardware": {
+    "cpu": "INTEL(R) XEON(R) PLATINUM 8573C",
+    "machine": "x86_64",
+    "platform": "Linux-6.18.64-x86_64-with-glibc2.41"
+  },
+  "implementation": "af1f78ccd89b3b74ba15664360e98b8aed22b8afb82e6212e16c883ac21e155b",
+  "numpy": "2.3.5",
+  "profile": "pilot",
+  "python": "3.12.16",
+  "python_fcl": "0.7.0.8",
+  "seeds": [
+    0,
+    1
+  ],
+  "single_thread_env": {
+    "MKL_NUM_THREADS": "1",
+    "NUMEXPR_NUM_THREADS": "1",
+    "OMP_NUM_THREADS": "1",
+    "OPENBLAS_NUM_THREADS": "1"
+  },
+  "source": "reconstructed v39-like; not original corpus"
+}

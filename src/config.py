@@ -28,6 +28,7 @@ class CRPRConfig:
     seed: int = 0
     collision_backend: str = "analytic"
     map_profile: str = "legacy"
+    relink_fallback: bool = False
 
     @classmethod
     def from_mapping(cls, data: Mapping[str, Any]) -> "CRPRConfig":

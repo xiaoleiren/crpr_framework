@@ -357,3 +357,11 @@ python -m scripts.fcl_reproduction run --profile pilot
 See [FCL_REPRODUCTION.md](FCL_REPRODUCTION.md) for the primitive semantics,
 v39 differences, reproducibility protocol and pilot gate. The original v39
 binary and raw experiment logs have not been recovered.
+
+**Observed pilot (2026-12-27):** [initial paired reconstruction](results/fcl_reconstruction_initial/REPORT.md)
+and [matched engineering follow-up](results/fcl_reconstruction_followup/REPORT.md).
+The original v39 success rates were not reproduced. The opt-in
+`config_fcl_followup.yaml` improves initialization and enables incumbent repair
+after a rejected relinking screen; it is a separate algorithm variant, not a
+replacement for the published experiment. Do not launch the formal sweep until
+the pilot gate is satisfied.

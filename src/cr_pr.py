@@ -156,12 +156,15 @@ class CRPR:
         self,
         init_path: np.ndarray,
         guide_path: np.ndarray,
+        cutoff: float | None = None,
     ) -> float:
         """
         Paper-aligned heuristic:
         sample the relinking segment over alpha = 0, Δα, ..., 1,
         then measure the minimum waypoint/body-clearance over that sampled set.
         This is a cheap heuristic, not the exact theorem-side δ_clear test.
+        In cutoff mode only the threshold predicate is needed: a failing
+        witness is returned immediately, otherwise the cutoff is a lower bound.
         """
         min_clearance = np.inf
         for alpha in self._alpha_schedule():
@@ -169,9 +172,22 @@ class CRPR:
                 return -np.inf
             candidate = (1-alpha)*init_path+alpha*guide_path
             boundary = np.min(np.minimum(candidate,np.asarray(self.env.bounds)-candidate))-self.cfg.r_agent
-            obstacle = min((signed_rect_distance(candidate,r).min()-self.cfg.r_agent for r in self.env.obstacles),default=np.inf)
+            if cutoff is not None:
+                if boundary < cutoff:
+                    return float(boundary)
+                margin = self.cfg.r_agent+cutoff
+                lo,hi=candidate.min(axis=0)-margin,candidate.max(axis=0)+margin
+                relevant=[r for r in self.env.obstacles if
+                          hi[0]>=r.xmin and hi[1]>=r.ymin and lo[0]<=r.xmax and lo[1]<=r.ymax]
+            else:
+                relevant=self.env.obstacles
+            obstacle = min((signed_rect_distance(candidate,r).min()-self.cfg.r_agent for r in relevant),default=np.inf)
             min_clearance=min(min_clearance,boundary,obstacle)
-        return float(min_clearance)
+            # For the runtime skip predicate, a witnessed failure suffices.
+            # The public diagnostic without cutoff still evaluates the full sweep.
+            if cutoff is not None and min_clearance < cutoff:
+                return float(min_clearance)
+        return float(min_clearance if cutoff is None else min(min_clearance,cutoff))
 
     def proposition_condition_summary(self, init_path: np.ndarray, guide_path: np.ndarray) -> PropositionConditions:
         diversity_diameter = pairwise_sup_distance(init_path, guide_path)
@@ -197,7 +213,7 @@ class CRPR:
         n_steps = int(math.ceil(1.0 / self.cfg.delta_alpha))
         return np.linspace(0.0, 1.0, n_steps + 1)
 
-    def _try_candidate(self, target: int, candidate: np.ndarray) -> Tuple[bool, RepairResult | None]:
+    def _try_candidate(self, target: int, candidate: np.ndarray, current_phi=None) -> Tuple[bool, RepairResult | None]:
         if self.cfg.ablation == "no_repair":
             trial = self.paths.copy()
             trial[target] = candidate
@@ -225,6 +241,7 @@ class CRPR:
             oracle=self.oracle,
             deadline=self.deadline,
             goal_from=int(self.goal_from[target]),
+            base_phi=current_phi,
         )
         if repair.trajectory is None:
             return False, repair
@@ -236,6 +253,9 @@ class CRPR:
         accepted_passes: List[int] = []
         candidate_count = 0
         outer_iterations = 0
+        relink_skips = 0
+        fallback_attempts = 0
+        self.candidate_count = self.relink_skips = self.fallback_attempts = 0
 
         current_score = global_score(self.paths, self.env, self.cfg.r_agent, self.cfg.dt)
         feasible, colliding_pairs = swept_feasible(
@@ -263,29 +283,44 @@ class CRPR:
                 if neighbours and outer_iterations % 2 == 0:
                     target=int(self.rng.choice(neighbours))
                 init_path=guide_path=self.paths[target].copy()
-                conditions=None
+                clearance=None
             else:
                 self._populate_target_archive(target)
                 init_path, guide_path = self.elites[target].diverse_pair()
-                conditions = self.proposition_condition_summary(init_path, guide_path)
+                clearance = self._estimate_relink_segment_clearance(
+                    init_path,guide_path,cutoff=self.cfg.min_clearance_skip)
+                if time.perf_counter() >= self.deadline:
+                    break
 
-            # Paper Algorithm 1: skip elite pair if sampled relinking segment is too close to obstacles/walls.
-            if conditions is not None and conditions.sampled_relink_clearance < self.cfg.min_clearance_skip:
+            # v39 default skips; optional follow-up policy repairs incumbent once.
+            fallback = False
+            if clearance is not None and clearance < self.cfg.min_clearance_skip:
                 logger.debug(
                     "Skipping elite pair for agent %d because sampled relinking clearance %.6f < %.6f.",
                     target,
-                    conditions.sampled_relink_clearance,
+                    clearance,
                     self.cfg.min_clearance_skip,
                 )
-                continue
+                relink_skips += 1
+                self.relink_skips = relink_skips
+                if not self.cfg.relink_fallback:
+                    continue
+                # This is an explicitly new algorithmic policy, not v39's
+                # no-fallback heuristic. The normal lexicographic and FCL gates
+                # remain in force, and exactly one candidate is tried.
+                fallback = True
+                fallback_attempts += 1
+                self.fallback_attempts = fallback_attempts
+                init_path=guide_path=self.paths[target].copy()
 
             improved_this_round = False
-            for alpha in self._alpha_schedule():
+            for alpha in ([0.] if fallback else self._alpha_schedule()):
                 if time.perf_counter() >= self.deadline:
                     break
                 candidate_count += 1
+                self.candidate_count = candidate_count
                 candidate = (1.0 - alpha) * init_path + alpha * guide_path
-                if self.cfg.ablation in {"random_matched", "random_single"}:
+                if not fallback and self.cfg.ablation in {"random_matched", "random_single"}:
                     candidate = self.paths[target].copy()
                     noise = guide_path-init_path
                     dirs = self.rng.normal(size=noise.shape)
@@ -293,8 +328,8 @@ class CRPR:
                     candidate[1:-1] += (dirs/norms*np.linalg.norm(noise,axis=1,keepdims=True)*self.rng.random((len(noise),1)))[1:-1]
 
                 candidate[self.goal_from[target]:]=self.goals[target]
-                ok, repair = self._try_candidate(target, candidate)
-                event = dict(outer_iter=outer_iterations,target=int(target),candidate_index=candidate_count,alpha=float(alpha),repair_passes=repair.passes_used if repair else 0,phi_incumbent_before=current_score.phi,accepted=False,elapsed_ms=(time.perf_counter()-self.start_clock)*1000)
+                ok, repair = self._try_candidate(target, candidate, current_score.phi)
+                event = dict(outer_iter=outer_iterations,target=int(target),fallback=bool(fallback),candidate_index=candidate_count,alpha=float(alpha),repair_passes=repair.passes_used if repair else 0,phi_incumbent_before=current_score.phi,accepted=False,elapsed_ms=(time.perf_counter()-self.start_clock)*1000)
                 self.events.append(event)
                 if not ok or repair is None or repair.trajectory is None:
                     continue
@@ -394,6 +429,9 @@ class CRPR:
             "candidate_count": int(candidate_count),
             "mean_repair_passes": float(np.mean(accepted_passes)) if accepted_passes else 0.0,
             "outer_iterations": int(outer_iterations),
+            "relink_skips": int(relink_skips),
+            "fallback_attempts": int(fallback_attempts),
+            "relink_fallback": self.cfg.relink_fallback,
             "unique_targets": len({e["target"] for e in self.events}),
             "repair_passes_all": sum(e["repair_passes"] for e in self.events),
         }

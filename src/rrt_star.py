@@ -57,15 +57,12 @@ class RRTStar:
         )
 
     def nearest_index(self, point: np.ndarray) -> int:
-        distances = [np.linalg.norm(node.point - point) for node in self.nodes]
-        return int(np.argmin(distances))
+        points = np.asarray([node.point for node in self.nodes])
+        return int(np.argmin(np.linalg.norm(points-point,axis=1)))
 
     def near_indices(self, point: np.ndarray) -> List[int]:
-        return [
-            idx
-            for idx, node in enumerate(self.nodes)
-            if np.linalg.norm(node.point - point) <= self.neighbor_radius
-        ]
+        points = np.asarray([node.point for node in self.nodes])
+        return np.flatnonzero(np.linalg.norm(points-point,axis=1)<=self.neighbor_radius).tolist()
 
     def steer(self, source: np.ndarray, target: np.ndarray) -> np.ndarray:
         direction = target - source
@@ -80,7 +77,11 @@ class RRTStar:
             return False
         if self.collision_oracle is not None:
             return not self.collision_oracle.obstacle_collision(np.stack([a,b]))
+        lo=np.minimum(a,b)-self.agent_radius
+        hi=np.maximum(a,b)+self.agent_radius
         for rect in self.env.obstacles:
+            if (hi[0]<rect.xmin or hi[1]<rect.ymin or lo[0]>rect.xmax or lo[1]>rect.ymax):
+                continue
             if segment_to_rect_distance(a, b, rect) < self.agent_radius - 1e-12:
                 return False
         return True

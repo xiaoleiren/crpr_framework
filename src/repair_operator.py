@@ -107,6 +107,7 @@ def repair_l_beta(
     deadline: float = float("inf"),
     goal_from: int | None = None,
     oracle=None,
+    base_phi=None,
 ) -> RepairResult:
     trajectory = candidate.copy()
     hold = len(trajectory)-1 if goal_from is None else goal_from
@@ -120,7 +121,8 @@ def repair_l_beta(
     if trajectory is None: return RepairResult(None,False,0,[])
     trajectory[0]=start; trajectory[hold:]=goal
 
-    base_phi=compute_phi(current_paths,env,cfg.r_agent,cfg.dt)
+    if base_phi is None:
+        base_phi=compute_phi(current_paths,env,cfg.r_agent,cfg.dt)
     base_local=local_conflict_contribution(current_paths,target,env,cfg.r_agent,cfg.dt)
     for pass_idx in range(1, cfg.K + 1):
         if time.perf_counter() >= deadline:

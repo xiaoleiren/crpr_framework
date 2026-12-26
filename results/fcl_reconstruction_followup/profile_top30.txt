@@ -1,0 +1,39 @@
+Diagnostic cProfile run only; profiler overhead changes timing.
+Sun Dec 27 01:25:48 2026    narrow20_fallback.prof
+
+         2244450 function calls (2231029 primitive calls) in 6.618 seconds
+
+   Ordered by: cumulative time
+   List reduced from 3103 to 30 due to restriction <30>
+
+   ncalls  tottime  percall  cumtime  percall filename:lineno(function)
+    560/1    0.023    0.000    6.621    6.621 {built-in method builtins.exec}
+        1    0.000    0.000    6.620    6.620 <string>:1(<module>)
+        1    0.000    0.000    6.620    6.620 <frozen runpy>:201(run_module)
+        1    0.000    0.000    6.618    6.618 <frozen runpy>:65(_run_code)
+        1    0.000    0.000    6.617    6.617 fcl_reproduction.py:1(<module>)
+        1    0.000    0.000    5.116    5.116 fcl_reproduction.py:170(main)
+        1    0.006    0.006    5.111    5.111 fcl_reproduction.py:60(trial)
+        1    0.000    0.000    5.094    5.094 run_benchmark.py:81(_run_single)
+       74    0.006    0.000    3.616    0.049 __init__.py:1(<module>)
+        1    0.000    0.000    3.278    3.278 cr_pr.py:250(run)
+        1    0.000    0.000    2.359    2.359 cr_pr.py:216(_try_candidate)
+        1    0.000    0.000    2.359    2.359 repair_operator.py:99(repair_l_beta)
+        5    0.011    0.002    2.051    0.410 repair_operator.py:67(_project_path)
+     1026    0.084    0.000    2.029    0.002 repair_operator.py:39(project_point_feasible)
+        1    0.001    0.001    1.725    1.725 cr_pr.py:44(__init__)
+        1    0.001    0.001    1.700    1.700 cr_pr.py:100(_plan_independent_paths)
+       20    0.088    0.004    1.699    0.085 rrt_star.py:122(plan)
+   620/16    0.011    0.000    1.565    0.098 <frozen importlib._bootstrap>:1349(_find_and_load)
+   620/16    0.005    0.000    1.561    0.098 <frozen importlib._bootstrap>:1304(_find_and_load_unlocked)
+   593/16    0.008    0.000    1.553    0.097 <frozen importlib._bootstrap>:911(_load_unlocked)
+   499/14    0.002    0.000    1.551    0.111 <frozen importlib._bootstrap_external>:993(exec_module)
+  1411/33    0.003    0.000    1.544    0.047 <frozen importlib._bootstrap>:480(_call_with_frames_removed)
+     2705    0.027    0.000    1.095    0.000 rrt_star.py:75(segment_is_free)
+     2726    0.121    0.000    1.025    0.000 fcl_backend.py:118(obstacle_collision)
+    64212    0.440    0.000    0.941    0.000 _linalg.py:2623(norm)
+        8    0.003    0.000    0.923    0.115 api.py:1(<module>)
+     4069    0.105    0.000    0.910    0.000 repair_operator.py:25(obstacle_repulsion)
+    16826    0.189    0.000    0.807    0.000 geometry.py:231(rect_escape)
+    31418    0.149    0.000    0.769    0.000 geometry.py:21(nearest_point)
+    77011    0.148    0.000    0.716    0.000 fromnumeric.py:2241(clip)

@@ -128,3 +128,60 @@ def test_pilot_and_formal_profiles_reporting():
     assert result.success_pct==0 and result.timeouts==1
     assert result.mean_success_t_res_ms is None
     assert result.v39_reported_success_pct==98.
+
+
+def test_vectorized_resampling_matches_scalar_reference():
+    from src.geometry import sample_polyline_by_arclength
+    path=np.array([[0.,0.],[0.,0.],[3.,4.],[3.,4.],[4.,4.]])
+    lengths=np.linalg.norm(np.diff(path,axis=0),axis=1)
+    cumulative=np.r_[0.,np.cumsum(lengths)]
+    distances=np.linspace(-1.,7.,1003)
+    expected=[]
+    for s in np.clip(distances,0.,cumulative[-1]):
+        k=min(np.searchsorted(cumulative,s,side="right")-1,len(lengths)-1)
+        if lengths[k]<=1e-12: expected.append(path[k]);continue
+        t=(s-cumulative[k])/lengths[k]
+        expected.append((1-t)*path[k]+t*path[k+1])
+    np.testing.assert_allclose(sample_polyline_by_arclength(path,distances),expected,rtol=0,atol=1e-14)
+
+
+def test_pruned_obstacle_score_matches_unpruned_reference():
+    from src.geometry import signed_rect_distance, swept_rect_distances
+    from src.objective import _obstacle_penalty_for_path
+    env=Environment("test",10,10,[Rectangle(2,2,3,3),Circle(8.,8.,.7)])
+    rng=np.random.default_rng(1)
+    for path in [rng.uniform(1.,4.,(33,2)),rng.uniform(4.,6.,(21,2)),
+                 rng.uniform(.3,9.7,(30,2))]:
+        r=.3;dt=.01
+        boundary=np.maximum(0,r-np.min(np.minimum(path,np.asarray(env.bounds)-path),axis=-1)).sum()
+        signed=np.min([signed_rect_distance(path,o) for o in env.obstacles],axis=0)
+        swept=np.min([swept_rect_distances(path,o) for o in env.obstacles],axis=0)
+        expected=dt*(boundary+np.maximum(0,r-signed).sum()+np.maximum(0,r-swept).sum())
+        assert _obstacle_penalty_for_path(path,env,r,dt)==pytest.approx(expected)
+
+
+def test_clearance_cutoff_and_optional_fallback(monkeypatch):
+    from src.repair_operator import RepairResult
+    env=Environment("test",10,10,[])
+    cfg=CRPRConfig.from_mapping({**DEFAULT_CONFIG,"relink_fallback":True,"timeout_s":5.})
+    starts=np.array([[1.,2.],[3.,2.]])
+    goals=np.array([[3.,2.],[1.,2.]])
+    solver=CRPR(env,2,cfg,seed=0,starts=starts,goals=goals)
+    # Full clearance diagnostic vs threshold-only result.
+    a=np.array([[1.,2.],[3.,2.]])
+    b=a.copy()
+    assert solver._estimate_relink_segment_clearance(a,b) > .02
+    assert solver._estimate_relink_segment_clearance(a,b,cutoff=.02) >= .02
+    # Force the screen to reject and verify one incumbent repair is dispatched,
+    # even though the default v39 policy would skip the same pair.
+    monkeypatch.setattr(solver,"_estimate_relink_segment_clearance",lambda *a,**k:-1.)
+    called=[]
+    def repair(target,candidate,current_phi=None):
+        np.testing.assert_allclose(candidate,solver.paths[target])
+        called.append(target)
+        solver.deadline=time.perf_counter()-1
+        return False,RepairResult(None,False,0,[])
+    monkeypatch.setattr(solver,"_try_candidate",repair)
+    result=solver.run()
+    assert len(called)==1 and result["fallback_attempts"]==1
+    assert result["candidate_count"]==1 and not result["success"]

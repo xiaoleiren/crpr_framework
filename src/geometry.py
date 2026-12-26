@@ -167,17 +167,14 @@ def sample_polyline_by_arclength(polyline: np.ndarray, distances: np.ndarray) ->
     if total <= 1e-12:
         return np.repeat(polyline[[0]], len(distances), axis=0)
     distances = np.clip(distances, 0.0, total)
-    samples = np.zeros((len(distances), 2), dtype=float)
-    for idx, s in enumerate(distances):
-        seg_idx = int(np.searchsorted(cumulative, s, side="right") - 1)
-        seg_idx = min(seg_idx, len(seg_lengths) - 1)
-        local_len = seg_lengths[seg_idx]
-        if local_len <= 1e-12:
-            samples[idx] = polyline[seg_idx]
-            continue
-        alpha = (s - cumulative[seg_idx]) / local_len
-        samples[idx] = (1.0 - alpha) * polyline[seg_idx] + alpha * polyline[seg_idx + 1]
-    return samples
+    # The original per-sample interpolation, vectorized over timestamps.
+    # searchsorted(side="right") and zero-length segment treatment are unchanged.
+    seg = np.minimum(np.searchsorted(cumulative, distances, side="right")-1,
+                     len(seg_lengths)-1)
+    local_len = seg_lengths[seg]
+    alpha = np.divide(distances-cumulative[seg], local_len,
+                      out=np.zeros_like(distances), where=local_len>1e-12)
+    return (1.-alpha[:,None])*polyline[seg]+alpha[:,None]*polyline[seg+1]
 
 
 def time_align_paths(polylines: Sequence[np.ndarray], dt: float, nominal_speed: float) -> Tuple[np.ndarray, np.ndarray, float]:

@@ -47,9 +47,14 @@ def _pair_penalty_swept(paths, radius, dt):
 def _obstacle_penalty_for_path(path, env, radius, dt):
     dist = np.min(np.minimum(path,np.asarray(env.bounds)-path),axis=-1)
     penalty = np.maximum(0,radius-dist).sum()
-    if env.obstacles:
-        signed = np.min([signed_rect_distance(path,r) for r in env.obstacles],axis=0)
-        swept = np.min([swept_rect_distances(path,r) for r in env.obstacles],axis=0)
+    # A disjoint expanded AABB cannot contribute to either penalty.
+    lo = path.min(axis=0)-radius
+    hi = path.max(axis=0)+radius
+    relevant = [r for r in env.obstacles
+                if hi[0]>=r.xmin and hi[1]>=r.ymin and lo[0]<=r.xmax and lo[1]<=r.ymax]
+    if relevant:
+        signed = np.min([signed_rect_distance(path,r) for r in relevant],axis=0)
+        swept = np.min([swept_rect_distances(path,r) for r in relevant],axis=0)
         penalty += np.maximum(0,radius-signed).sum()+np.maximum(0,radius-swept).sum()
     return float(dt*penalty)
 

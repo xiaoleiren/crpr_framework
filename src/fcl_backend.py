@@ -56,6 +56,8 @@ class FCLOracle:
                 shape = f.Box(obs.xmax-obs.xmin, obs.ymax-obs.ymin, 2.)
                 center = [(obs.xmin+obs.xmax)/2, (obs.ymin+obs.ymax)/2]
             self.static.append((obs, f.CollisionObject(shape, f.Transform(np.r_[center, 0.]))))
+        self.static_lo=np.array([[obs.xmin,obs.ymin] for obs,_ in self.static]).reshape(-1,2)
+        self.static_hi=np.array([[obs.xmax,obs.ymax] for obs,_ in self.static]).reshape(-1,2)
         self.last_paths = None
         self.pair_cache = {}
         self.obstacle_cache = {}
@@ -117,7 +119,13 @@ class FCLOracle:
         lo = np.minimum(path[:-1], path[1:])
         hi = np.maximum(path[:-1], path[1:])
         r = self.radius + BOUNDARY_BAND
-        for obs, fixed in self.static:
+        if not self.static:
+            return False
+        # Vectorized whole-path AABB pruning before per-obstacle/per-segment work.
+        relevant=np.flatnonzero(np.all(path.max(axis=0)+r>=self.static_lo,axis=1)
+                                &np.all(path.min(axis=0)-r<=self.static_hi,axis=1))
+        for idx in relevant:
+            obs, fixed=self.static[idx]
             self._check_deadline()
             mask = np.flatnonzero(np.all(hi >= [obs.xmin-r, obs.ymin-r], axis=1)
                                 & np.all(lo <= [obs.xmax+r, obs.ymax+r], axis=1))
@@ -148,6 +156,10 @@ class FCLOracle:
         else:
             changed = np.any(paths != self.last_paths, axis=(1,2))
         pair_cache = {}
+        lo,hi=paths.min(axis=1),paths.max(axis=1)
+        margin=2*r+BOUNDARY_BAND
+        overlap=np.all((hi[:,None,:]+margin>=lo[None,:,:])&
+                       (hi[None,:,:]+margin>=lo[:,None,:]),axis=-1)
         for i in range(len(paths)):
             self._check_deadline()
             for j in range(i+1, len(paths)):
@@ -155,6 +167,8 @@ class FCLOracle:
                 if not (changed[i] or changed[j]) and key in self.pair_cache:
                     hit = self.pair_cache[key]
                     self.cache_hits += 1
+                elif not overlap[i,j]:
+                    hit = False
                 else:
                     hit = self.pair_collision(paths[i], paths[j])
                 pair_cache[key] = hit

@@ -143,7 +143,10 @@ def _run_single(
                            warm_start_soc=solver.initial_soc,
                            straight_line_soc_lb=solver.initial_soc_lb,
                            warm_start_hash=hashlib.sha256(solver.initial_paths.tobytes()).hexdigest(),
-                           candidate_count=len(solver.events),
+                           candidate_count=getattr(solver,"candidate_count",len(solver.events)),
+                           relink_skips=getattr(solver,"relink_skips",None),
+                           fallback_attempts=getattr(solver,"fallback_attempts",None),
+                           relink_fallback=cfg.relink_fallback,
                            accepted_candidates=sum(e["accepted"] for e in solver.events))
             if solver.oracle is not None:
                 details.update(solver.oracle.metrics())
