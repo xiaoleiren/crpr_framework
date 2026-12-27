@@ -5,3 +5,6 @@ outputs/
 
 third_party/
 experiments/adapters_native.json
+
+# Locally compiled experimental kernels
+*.so

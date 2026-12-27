@@ -1,0 +1,189 @@
+// V46 transactional joint successor. All-wait is a safe starting assignment.
+// Inspired by LaCAM/PIBT; NOT upstream LaCAM*, not complete or optimal.
+// Every joint state includes ALL robots, even robots that have reached goals.
+// Transitions use equal-duration analytic rest-to-rest primitives.
+// No permanent whole-route reservations. Re-expand a configuration with
+// alternative priorities/forced local destinations; parent links allow rollback.
+#include <algorithm>
+#include <cmath>
+#include <vector>
+#include <queue>
+#include <numeric>
+#include <random>
+#include <chrono>
+#include <functional>
+#include <unordered_map>
+#include <cstdint>
+#include <limits>
+using namespace std;
+static inline double sq(double x){return x*x;}
+static inline bool hit(double x,double y,double xx,double yy,double rr){
+ double dx=xx-x,dy=yy-y,w=dx*dx+dy*dy,u=w?clamp(-(x*dx+y*dy)/w,0.,1.):0.;
+ return sq(x+u*dx)+sq(y+u*dy)<rr;
+}
+static inline double frac(double l,double vmax,double amax,int k,int len){
+ if(l<1e-12)return 0.;
+ double v=min(vmax,sqrt(l*amax)),tr=v/amax,cr=max(0.,(l-v*v/amax)/v),T=2*tr+cr,t=T*k/len;
+ return clamp((t<tr?.5*amax*t*t:t<=tr+cr?.5*amax*tr*tr+v*(t-tr):l-.5*amax*sq(T-t))/l,0.,1.);
+}
+struct VecHash {size_t operator()(const vector<int>&v)const{size_t h=0xcbf29ce484222325ULL;for(int x:v){h^=uint32_t(x)+0x9e3779b9;h*=1099511628211ULL;}return h;}};
+struct Key{uint64_t a,b;int slot;bool operator==(const Key&o)const{return a==o.a&&b==o.b&&slot==o.slot;}};
+struct KeyHash{size_t operator()(const Key&k)const{return k.a*0x9e3779b97f4a7c15ULL^(k.b+0x85ebca77ULL)*0xbf58476d1ce4e5b9ULL^size_t(k.slot);}};
+struct Node{vector<int> pos;int tick,parent,trial;double hsum;int goal;};
+struct Item{double priority;int id,trial;bool operator<(const Item&o)const{return priority==o.priority?id<o.id:priority>o.priority;}};
+extern "C" int joint_plan(const double*xy,int nn,const int*off,const int*nb,const int*dur,
+ int n,int stride,int slot,int cap,double dt,double vmax,double amax,double radius,
+ int seed,int budget_ms,int branches,int variant,int* out_states,int* out_ticks,long long* stats){
+ auto t0=chrono::steady_clock::now();
+ auto timeout=[&](){return chrono::duration_cast<chrono::milliseconds>(chrono::steady_clock::now()-t0).count()>=budget_ms;};
+ const double diam=2*radius+amax*dt*dt/4+1e-9,rr=sq(diam);
+ const int maxslot=variant==0?slot:slot+2;
+ const int INF=100000000;
+ vector<vector<int>> h(n,vector<int>(nn,INF));
+ // Minimum rest-to-rest duration used as heuristic; roadmap is symmetric.
+ for(int i=0;i<n;i++){
+  priority_queue<pair<int,int>,vector<pair<int,int>>,greater<pair<int,int>>> pq;h[i][n+i]=0;pq.push({0,n+i});
+  while(!pq.empty()){
+   auto [d,u]=pq.top();pq.pop();if(h[i][u]!=d)continue;
+   for(int e=off[u];e<off[u+1];e++)if(dur[e]<=maxslot){
+    int v=nb[e],nc=d+dur[e];if(nc<h[i][v]){h[i][v]=nc;pq.push({nc,v});}
+   }
+  }
+  if(h[i][i]>=INF)return -1;
+ }
+ long long checks=0,cached=0,recursive=0,forced=0,rollbacks=0,expanded=0,generated=0,duplicates=0,displaced=0,maxgoals=0;
+ unordered_map<Key,bool,KeyHash> cache;cache.reserve(100000);
+ auto collision=[&](int a,int b,int c,int d,int ticks){
+  checks++;
+  double ax=xy[2*a],ay=xy[2*a+1],bx=xy[2*b],by=xy[2*b+1],cx=xy[2*c],cy=xy[2*c+1],dx=xy[2*d],dy=xy[2*d+1];
+  if(max(min(ax,bx),min(cx,dx))-min(max(ax,bx),max(cx,dx))>diam||
+     max(min(ay,by),min(cy,dy))-min(max(ay,by),max(cy,dy))>diam)return false;
+  uint64_t x=uint64_t(a)*nn+b,y=uint64_t(c)*nn+d;Key k{min(x,y),max(x,y),ticks};
+  auto it=cache.find(k);if(it!=cache.end()){cached++;return it->second;}
+  const int fine=ticks*stride;
+  double l=hypot(bx-ax,by-ay),m=hypot(dx-cx,dy-cy);
+  auto point=[&](int j){double f=frac(l,vmax,amax,j,fine),g=frac(m,vmax,amax,j,fine);return pair<double,double>{ax+(bx-ax)*f-cx-(dx-cx)*g,ay+(by-ay)*f-cy-(dy-cy)*g};};
+  auto refine=[&](auto&& self,int lo,int hi,pair<double,double> p,pair<double,double> q)->bool{
+   if(hi-lo<=1)return hit(p.first,p.second,q.first,q.second,rr);
+   double err=amax*sq((hi-lo)*dt)/4+1e-8;
+   if(!hit(p.first,p.second,q.first,q.second,sq(diam+err)))return false;
+   if(hit(p.first,p.second,q.first,q.second,sq(max(0.,diam-err))))return true;
+   int mid=(lo+hi)/2;auto z=point(mid);
+   return self(self,lo,mid,p,z)||self(self,mid,hi,z,q);
+  };
+  bool r=refine(refine,0,fine,point(0),point(fine));
+  if(cache.size()>300000)cache.clear();cache.emplace(k,r);return r;
+ };
+ mt19937 rng(seed);
+ auto noise=[&](){return generate_canonical<double,32>(rng);};
+ const auto eval=[&](const vector<int>&pos){double s=0;int g=0;for(int i=0;i<n;i++){s+=h[i][pos[i]];g+=pos[i]==n+i;}return pair<double,int>{s,g};};
+ vector<int> initial(n);iota(initial.begin(),initial.end(),0);
+ for(int i=0;i<n;i++)for(int j=0;j<i;j++)if(collision(i,i,j,j,slot))return -2;
+ vector<Node> nodes;nodes.reserve(8192);
+ auto v=eval(initial);nodes.push_back({initial,0,-1,0,v.first,v.second});
+ unordered_map<vector<int>,int,VecHash> visited;visited.emplace(initial,0);
+ priority_queue<Item> queue;
+ auto priority=[&](const Node&nd){return nd.hsum+.10*n*nd.tick+nd.trial*(variant==0?2.:5.)-.3*nd.goal;};
+ queue.push({priority(nodes[0]),0,0});int best=0,found=-1;
+ // Single joint successor generator. A forced move is a branch decision,
+ // not a claim that changing this one robot alone is feasible. Recursively
+ // move ALL unassigned agents along the candidate's swept footprint,
+ // including agents at goals, and rollback the complete assignment on failure.
+ auto successor=[&](const vector<int>&cur,const vector<int>&prev,int ticks,int trial,vector<int>& dest)->bool{
+  // Transactional safe successor: incumbent is the all-wait assignment,
+  // then bounded dependency-linked moves are committed or rolled back.
+  // A failed root move never invalidates progress by unrelated robots.
+  dest=cur;vector<int> order(n),log;vector<double> key(n);iota(order.begin(),order.end(),0);
+  for(int i=0;i<n;i++){
+   if(cur[i]==n+i)key[i]=-1e6+noise();
+   else key[i]=(trial%3==0?h[i][cur[i]]:trial%3==1?-h[i][cur[i]]:0)+(trial?noise()*20:noise()*.001);
+  }
+  sort(order.begin(),order.end(),[&](int a,int b){return key[a]>key[b];});
+  if(trial>=3){int active=0;while(active<n&&cur[order[active]]!=n+order[active])active++;if(active>1)swap(order[0],order[(trial-3)%active]);}
+  long long calls=0;
+  auto undo=[&](size_t mark){while(log.size()>mark){int a=log.back();dest[a]=cur[a];log.pop_back();rollbacks++;}};
+  function<bool(int,int)> assign=[&](int i,int depth){
+   recursive++;calls++;
+   if(timeout()||depth>7||calls>120)return false;
+   if(dest[i]!=cur[i])return true;
+   int u=cur[i];vector<pair<double,int>> choices;
+   for(int e=off[u];e<off[u+1];e++)if(dur[e]<=ticks){
+    int w=nb[e];if(w==u||h[i][w]>=INF)continue;
+    // An independent root may not worsen distance too much; forced
+    // blockers may detour, including leaving a goal to open the route.
+    if(depth==0&&trial==0&&h[i][w]>h[i][u]+1)continue;
+    double sc=h[i][w]+(prev[i]==w?2.:0.)+(trial?noise()*.9:noise()*.01);
+    choices.push_back({sc,w});
+   }
+   sort(choices.begin(),choices.end());
+   if(depth==0&&trial>=2&&i==order[0]&&choices.size()>1){
+    size_t ix=1+(trial-2)%min<size_t>(choices.size()-1,5);
+    rotate(choices.begin(),choices.begin()+ix,choices.begin()+ix+1);
+   }
+   for(auto [_,w]:choices){
+    if(timeout())return false;
+    bool ok=true;vector<int> blockers;
+    for(int j=0;j<n;j++)if(j!=i&&collision(u,w,cur[j],dest[j],ticks)){
+      if(dest[j]!=cur[j]){ok=false;break;}
+      blockers.push_back(j);
+    }
+    if(!ok)continue;
+    size_t mark=log.size();dest[i]=w;log.push_back(i);
+    for(int j:blockers){
+      // Another dependency may have moved this blocker already. Check
+      // actual tentative motion before skipping it.
+      if(!collision(u,w,cur[j],dest[j],ticks))continue;
+      if(dest[j]!=cur[j]){ok=false;break;}
+      forced++;if(!assign(j,depth+1)){ok=false;break;}
+    }
+    if(ok)return true;
+    undo(mark);
+   }
+   return false;
+  };
+  for(int i:order){
+   if(timeout())break;
+   if(dest[i]!=cur[i]||cur[i]==n+i)continue;
+   calls=0;size_t mark=log.size();
+   if(!assign(i,0))undo(mark);
+  }
+  // Defensive final pair validation using the same exact/ambiguous-fine oracle.
+  for(int i=0;i<n;i++)for(int j=0;j<i;j++)if(collision(cur[i],dest[i],cur[j],dest[j],ticks))return false;
+  return true;
+ };
+ while(!queue.empty()&&!timeout()&&nodes.size()<100000){
+  auto item=queue.top();queue.pop();
+  int k=item.id;
+  if(item.trial!=nodes[k].trial||visited[nodes[k].pos]!=k)continue;
+  if(nodes[k].goal==n){found=k;break;}
+  if(nodes[k].tick+1>cap||nodes[k].trial>=branches)continue;
+  // Copy before vector insertion to avoid invalidated references.
+  Node nd=nodes[k];int t=nd.trial;nodes[k].trial++;
+  if(nodes[k].trial<branches)queue.push({priority(nodes[k]),k,nodes[k].trial});
+  expanded++;
+  int ticks=slot;if(variant&&t%3==1)ticks=slot+2;if(variant&&t%3==2)ticks=max(1,slot-2);
+  if(nd.tick+ticks>cap)continue;
+  vector<int> prev(nd.parent>=0?nodes[nd.parent].pos:vector<int>(n,-1)),dest;
+  if(!successor(nd.pos,prev,ticks,t,dest))continue;
+  if(dest==nd.pos){duplicates++;continue;}
+  generated++;
+  int newtick=nd.tick+ticks;
+  auto it=visited.find(dest);
+  if(it!=visited.end()&&nodes[it->second].tick<=newtick){duplicates++;continue;}
+  auto z=eval(dest);
+  int id=int(nodes.size());nodes.push_back({dest,newtick,k,0,z.first,z.second});visited[dest]=id;
+  maxgoals=max<long long>(maxgoals,z.second);
+  if(z.second>nodes[best].goal||(z.second==nodes[best].goal&&z.first<nodes[best].hsum))best=id;
+  for(int i=0;i<n;i++)if(nd.pos[i]==n+i&&dest[i]!=n+i)displaced++;
+  if(z.second==n){found=id;break;}
+  queue.push({priority(nodes[id]),id,0});
+ }
+ int choose=found>=0?found:best;vector<int> chain;
+ for(int k=choose;k>=0;k=nodes[k].parent)chain.push_back(k);
+ reverse(chain.begin(),chain.end());
+ for(size_t j=0;j<chain.size();j++){
+  auto&nd=nodes[chain[j]];copy(nd.pos.begin(),nd.pos.end(),out_states+j*n);out_ticks[j]=nd.tick;
+ }
+ stats[0]=checks;stats[1]=cached;stats[2]=recursive;stats[3]=forced;stats[4]=rollbacks;stats[5]=expanded;stats[6]=generated;stats[7]=duplicates;stats[8]=displaced;stats[9]=maxgoals;stats[10]=nodes.size();stats[11]=found>=0;
+ return int(chain.size());
+}

@@ -1,0 +1,4 @@
+*.so
+*.npz
+*.jsonl
+__pycache__/

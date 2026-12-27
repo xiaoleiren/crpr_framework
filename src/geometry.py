@@ -271,13 +271,17 @@ def synchronized_distances(a: np.ndarray, b: np.ndarray) -> np.ndarray:
 
 
 def swept_rect_distances(path: np.ndarray, rect: Obstacle) -> np.ndarray:
-    """Vectorized exact segment/closed rectangle distance in 2D.
-    Intersections use a slab test; disjoint distances attain at an endpoint or corner.
-    """
-    if isinstance(rect, Circle):
-        centers = np.broadcast_to(rect.center, path.shape)
-        return np.maximum(0., synchronized_distances(path, centers)-rect.radius)
-    a, b = path[:-1], path[1:]
+    """Exact distance from each consecutive swept segment to closed obstacle."""
+    return swept_obstacle_segment_distances(path[:-1],path[1:],rect)
+
+
+def swept_obstacle_segment_distances(a: np.ndarray,b: np.ndarray,rect: Obstacle) -> np.ndarray:
+    """Exact distance for arbitrary independent segment endpoint arrays."""
+    if isinstance(rect,Circle):
+        v=b-a;q=rect.center-a
+        vv=np.sum(v*v,axis=1)
+        t=np.clip(np.divide(np.sum(q*v,axis=1),vv,out=np.zeros_like(vv),where=vv>0),0.,1.)
+        return np.maximum(0.,np.linalg.norm(q-t[:,None]*v,axis=1)-rect.radius)
     v = b-a
     lo = np.array([rect.xmin, rect.ymin]); hi = np.array([rect.xmax, rect.ymax])
     nonzero = v != 0

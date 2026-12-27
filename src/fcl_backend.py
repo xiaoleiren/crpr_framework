@@ -12,8 +12,9 @@ from __future__ import annotations
 from importlib.metadata import version
 import time
 import numpy as np
+from src.time_broadphase import time_block_bounds,overlapping_blocks,block_segments
 
-from src.geometry import Circle, synchronized_distances, swept_rect_distances
+from src.geometry import Circle, swept_obstacle_segment_distances
 
 # The existing model permits contact but not penetration greater than 1e-12 m.
 CONTACT_EPS = 1e-12
@@ -96,23 +97,27 @@ class FCLOracle:
             raise FCLDisagreement(f"FCL={hit}, exact planar clearance={clearance:.12g} m")
         return hit
 
-    def pair_collision(self, a, b):
-        """Conservative relative swept AABB screen; FCL narrow phase."""
-        q = a-b
-        lo = np.minimum(q[:-1], q[1:])
-        hi = np.maximum(q[:-1], q[1:])
-        # Closest point to origin of bounding AABB: lower bound on distance.
-        bound = np.maximum(np.maximum(lo, -hi), 0.)
-        threshold = 2*self.radius
-        mask = np.flatnonzero(np.sum(bound*bound, axis=1) <= (threshold+BOUNDARY_BAND)**2)
-        if not len(mask):
-            return False
-        # Independent analytic comparison is restricted to FCL candidates;
-        # it does not screen actual penetration or replace FCL's narrow phase.
-        d = synchronized_distances(a, b)
-        for k in mask:
-            if self._query(q[k], q[k+1], self.origin, float(d[k]-threshold)):
-                return True
+    def pair_collision(self, a, b, segments=None):
+        """Conservative relative swept AABB screen; FCL narrow phase.
+
+        Optional segment indices come only from the conservative time-block
+        broadphase. No positive penetration is filtered by an approximation.
+        """
+        if segments is None:
+            q0=a[:-1]-b[:-1];q1=a[1:]-b[1:]
+        else:
+            q0=a[segments]-b[segments];q1=a[segments+1]-b[segments+1]
+        lo=np.minimum(q0,q1); hi=np.maximum(q0,q1)
+        bound=np.maximum(np.maximum(lo,-hi),0.)
+        threshold=2*self.radius
+        mask=np.flatnonzero(np.sum(bound*bound,axis=1)<=(threshold+BOUNDARY_BAND)**2)
+        if not len(mask):return False
+        x,y=q0[mask],q1[mask];v=y-x
+        vv=np.sum(v*v,axis=1)
+        tau=np.clip(np.divide(-np.sum(x*v,axis=1),vv,out=np.zeros_like(vv),where=vv>0),0.,1.)
+        d=np.linalg.norm(x+tau[:,None]*v,axis=1)
+        for k in range(len(mask)):
+            if self._query(x[k],y[k],self.origin,float(d[k]-threshold)):return True
         return False
 
     def obstacle_collision(self, path):
@@ -127,13 +132,12 @@ class FCLOracle:
         for idx in relevant:
             obs, fixed=self.static[idx]
             self._check_deadline()
-            mask = np.flatnonzero(np.all(hi >= [obs.xmin-r, obs.ymin-r], axis=1)
-                                & np.all(lo <= [obs.xmax+r, obs.ymax+r], axis=1))
+            mask=np.flatnonzero((hi[:,0]>=obs.xmin-r)&(hi[:,1]>=obs.ymin-r)&(lo[:,0]<=obs.xmax+r)&(lo[:,1]<=obs.ymax+r))
             if not len(mask):
                 continue
-            distances = swept_rect_distances(path, obs)
-            for k in mask:
-                if self._query(path[k], path[k+1], fixed, float(distances[k]-self.radius)):
+            distances=swept_obstacle_segment_distances(path[mask],path[mask+1],obs)
+            for k,d in zip(mask,distances):
+                if self._query(path[k], path[k+1], fixed, float(d-self.radius)):
                     return True
         return False
 
@@ -156,21 +160,21 @@ class FCLOracle:
         else:
             changed = np.any(paths != self.last_paths, axis=(1,2))
         pair_cache = {}
-        lo,hi=paths.min(axis=1),paths.max(axis=1)
+        lo,hi=time_block_bounds(paths)
         margin=2*r+BOUNDARY_BAND
-        overlap=np.all((hi[:,None,:]+margin>=lo[None,:,:])&
-                       (hi[None,:,:]+margin>=lo[:,None,:]),axis=-1)
         for i in range(len(paths)):
             self._check_deadline()
+            blocks=overlapping_blocks(lo,hi,i,margin)
             for j in range(i+1, len(paths)):
                 key = (i,j)
                 if not (changed[i] or changed[j]) and key in self.pair_cache:
                     hit = self.pair_cache[key]
                     self.cache_hits += 1
-                elif not overlap[i,j]:
+                elif not blocks[j].any():
                     hit = False
                 else:
-                    hit = self.pair_collision(paths[i], paths[j])
+                    ix=block_segments(blocks[j],paths.shape[1]-1)
+                    hit = self.pair_collision(paths[i], paths[j], ix)
                 pair_cache[key] = hit
         obstacles = {}
         for i, path in enumerate(paths):

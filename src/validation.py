@@ -1,7 +1,8 @@
 """Final acceptance independent of candidate-pair cache; disc/AABB model only."""
 from __future__ import annotations
 import numpy as np
-from src.geometry import Circle,segment_to_rect_distance,swept_rect_distances
+from src.geometry import Circle,segment_to_rect_distance,swept_obstacle_segment_distances
+from src.time_broadphase import time_block_bounds,overlapping_blocks,block_segments
 
 def _point_segment_batch(p,a,b):
     v=b-a; q=p-a
@@ -45,12 +46,14 @@ def validate_trajectory(paths, starts, goals, env, cfg, atol=1e-9):
     pair_count=0
     # Whole-path AABBs only exclude impossible interactions; all remaining
     # synchronized segments use the independent relative-motion computation.
-    lo,hi=p.min(axis=1),p.max(axis=1)
+    lo,hi=time_block_bounds(p)
     for i in range(len(p)):
+        mask=overlapping_blocks(lo,hi,i,2*r)
         for j in range(i+1,len(p)):
-            if np.any(hi[i]+2*r<lo[j]) or np.any(hi[j]+2*r<lo[i]): continue
-            q = p[i,:-1]-p[j,:-1]
-            q1 = p[i,1:]-p[j,1:]
+            if not mask[j].any(): continue
+            ix=block_segments(mask[j],p.shape[1]-1)
+            q = p[i,ix]-p[j,ix]
+            q1 = p[i,ix+1]-p[j,ix+1]
             delta=q1-q
             norm2=np.einsum('ij,ij->i',delta,delta)
             t=np.clip(np.divide(-np.einsum('ij,ij->i',q,delta),norm2,
@@ -64,15 +67,15 @@ def validate_trajectory(paths, starts, goals, env, cfg, atol=1e-9):
         a,b=path[:-1],path[1:]
         low=np.minimum(a,b); high=np.maximum(a,b)
         for rect in env.obstacles:
-            mask=np.all(high>=np.array([rect.xmin-r,rect.ymin-r]),axis=1)&np.all(low<=np.array([rect.xmax+r,rect.ymax+r]),axis=1)
-            if not mask.any(): continue
+            mask=np.flatnonzero((high[:,0]>=rect.xmin-r)&(high[:,1]>=rect.ymin-r)&(low[:,0]<=rect.xmax+r)&(low[:,1]<=rect.ymax+r))
+            if not len(mask): continue
             # Exact vectorized closed-obstacle distances, with independent
             # scalar segment reference for numerical-boundary cases.
-            d=swept_rect_distances(path,rect)
-            near=mask&(np.abs(d-r)<=2e-6)
-            hit=bool(np.any(mask&(d<r-2e-6)))
+            d=swept_obstacle_segment_distances(a[mask],b[mask],rect)
+            near=np.abs(d-r)<=2e-6
+            hit=bool(np.any(d<r-2e-6))
             if not hit and near.any():
-                x,y=a[near],b[near]; ref=_reference_distances(x,y,rect)
+                x,y=a[mask[near]],b[mask[near]]; ref=_reference_distances(x,y,rect)
                 critical=np.abs(ref-(r-1e-12))<1e-13
                 hit=bool(np.any((ref<r-1e-12)&~critical)) or any(
                     segment_to_rect_distance(u,v,rect)<r-1e-12 for u,v in zip(x[critical],y[critical]))

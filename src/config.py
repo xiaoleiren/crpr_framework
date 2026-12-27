@@ -32,6 +32,7 @@ class CRPRConfig:
     repair_field: str = "penetration_weighted"
     active_target_selection: bool = False
     repair_best_pass: bool = False
+    repair_defer_global_check: bool = False
 
     @classmethod
     def from_mapping(cls, data: Mapping[str, Any]) -> "CRPRConfig":
@@ -72,7 +73,9 @@ class CRPRConfig:
             raise ValueError("collision_backend must be analytic or fcl")
         if self.map_profile not in {"legacy", "v39_reconstruction"}:
             raise ValueError("Invalid map_profile")
-        if self.repair_field not in {"penetration_weighted","smoothed"}:
+        if self.repair_defer_global_check and not self.repair_best_pass:
+            raise ValueError("Deferred global checking requires best-pass repair")
+        if self.repair_field not in {"penetration_weighted","smoothed","smoothed_swept"}:
             raise ValueError("Invalid repair field")
         if self.ablation not in {"full", "no_relink", "no_repair", "random_matched", "random_single", "subset_repair"}:
             raise ValueError("ablation must be one of: full, no_relink, no_repair, random_matched, random_single, subset_repair.")

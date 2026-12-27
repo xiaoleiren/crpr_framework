@@ -10,6 +10,7 @@ from src.config import CRPRConfig
 from src.environment import Environment
 from src.kinematic import bidirectional_kinematic_projection, radial_clip
 from src.objective import compute_phi, local_conflict_contribution, sum_of_costs, LexicographicScore, lexicographically_better
+from src.swept_repair import pure_swept_repulsion
 from src.geometry import rect_escape, signed_rect_distance, escape_batch
 import time
 
@@ -90,16 +91,18 @@ def _repulsion_field(path, paths, target, env, cfg):
     normals=np.divide(q,distance[:,:,None],out=np.zeros_like(q),where=distance[:,:,None]>0)
     for j,k in np.argwhere(mask & (distance==0)):
         normals[j,k]=[1. if target<j else -1.,0.]
-    if cfg.repair_field=="smoothed":
+    if cfg.repair_field in {"smoothed","smoothed_swept"}:
         # Unitless outward direction with finite contact-scale displacement.
         weight=distance/(distance+cfg.epsilon)
         weight[distance==0]=1.
     else:
         weight=np.maximum(0,2*cfg.r_agent-distance)/(2*cfg.r_agent+cfg.epsilon)
     field=(normals*weight[:,:,None]*mask[:,:,None]).sum(axis=0)
+    if cfg.repair_field=="smoothed_swept":
+        field+=pure_swept_repulsion(path,paths,target,cfg.r_agent)
     for r in env.obstacles:
         d,normal=escape_batch(path,r)
-        weight=(d<cfg.r_agent).astype(float) if cfg.repair_field=="smoothed" else np.maximum(0.,cfg.r_agent-d)/(cfg.r_agent+cfg.epsilon)
+        weight=(d<cfg.r_agent).astype(float) if cfg.repair_field in {"smoothed","smoothed_swept"} else np.maximum(0.,cfg.r_agent-d)/(cfg.r_agent+cfg.epsilon)
         field+=weight[:,None]*normal
     for side,normal in [(path[:,0],[1,0]),(env.width-path[:,0],[-1,0]),
                         (path[:,1],[0,1]),(env.height-path[:,1],[0,-1])]:
@@ -153,7 +156,12 @@ def repair_l_beta(
 
         trial = current_paths.copy()
         trial[target] = displaced
-        feasible, _ = swept_feasible(trial, env, cfg.r_agent, cache, oracle=oracle)
+        # In the opt-in mode, local ranking uses the exact swept objective;
+        # CRPR.run retains its full FCL gate on accepted incumbent updates.
+        # A local repair result never claims global feasibility in this mode.
+        feasible=False
+        if not cfg.repair_defer_global_check:
+            feasible, _ = swept_feasible(trial, env, cfg.r_agent, cache, oracle=oracle)
         local_phi=local_conflict_contribution(trial,target,env,cfg.r_agent,cfg.dt)
         phi = max(0.,base_phi-base_local+local_phi)
         phi_history.append(phi)

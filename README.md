@@ -28,6 +28,45 @@ verified V41 results. Start with [V41 revision status](V41_REVISION.md),
 and prior evidence are preserved. Formal runs require `--allow-formal`
 after pilot review.
 
+## V42–V49 research checkpoint (experimental, 2026-12-27)
+
+The V41 `main.py` and benchmark entry points remain the default. The new
+continuous reservation and joint/event/temporal search implementations are
+opt-in research prototypes under `scripts/experimental/`; the physical
+constraints and historical results are retained. V42 introduces conservative
+time-block broadphase and optional swept repair in the shared geometry code.
+The later research checkpoint is **not a submission-ready release**.
+
+- [V42](V42_EXPERIMENTAL.md), [V43](V43_EXPERIMENTAL.md),
+  [V44 dependency analysis](V44_DEPENDENCY_DIAGNOSTICS.md),
+  [V44 capacity](V44_EXPERIMENTAL.md), [V46 integration](V46_INTEGRATED_RESEARCH.md)
+- [V47](V47_EXPERIMENTAL_REPORT.md), [V48](V48_RESEARCH_REPORT.md),
+  [V49](V49_RESEARCH_REPORT.md), [submission gate](SUBMISSION_GATE_V47.md)
+- V49 mixed earliest/latest reservation repair: on six fresh Narrow N50
+  instances, 3/6 strict successes vs 1/6 V47 and 0/6 archive without mixing.
+  A V47-only success and all failures are retained. Dense-joint V49 regressed
+  on a separate six-instance pilot (1/6 vs 2/6 V47). Narrow N80/N100 remain
+  unsolved; all five successful mixed trajectories use the full motion cap.
+  No causal novelty or overall superiority claim is made.
+
+Quick reproduction (Linux, Python 3.12, C++17 compiler; one worker):
+
+```bash
+python -m pip install -r requirements-experimental.txt
+bash scripts/experimental/build_kernels.sh
+export PYTHONPATH=. OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 V44_TERMINAL_PRUNE=0
+python -m pytest -q tests scripts/experimental/v49/test_schedule.py
+python scripts/experimental/v49/run_pair.py --out outputs/v49/repro_mixed \
+  --modes v47,v49mixed,v49archive results/v49_checkpoint/frozen_mixed/*.npz
+```
+
+[Published compact evidence and frozen inputs](results/v49_checkpoint/README.md)
+include all 52 recorded comparisons (including failures). The full checkpoint
+archives retain raw logs, large trajectories and historical input/output paths;
+these are not imported wholesale into Git. Reports preserve their original
+checkpoint context and may refer to files present only in those archives.
+Do not use the pilot numbers as formal benchmark results.
+
 ## Repository Structure
 
 ```
@@ -378,3 +417,4 @@ The original v39 success rates were not reproduced. The opt-in
 after a rejected relinking screen; it is a separate algorithm variant, not a
 replacement for the published experiment. Do not launch the formal sweep until
 the pilot gate is satisfied.
+
