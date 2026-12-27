@@ -1,0 +1,3 @@
+# V50 compact evidence
+
+All 58 end-to-end comparisons and 20 offline quality diagnostics are listed in the two CSVs. The latter start from five preselected valid V49 solutions and use additional quality-only compute, not the 5 s feasibility budget. Fresh instances were generated after source freeze; original protocol JSON and raw records, exact frozen files, trajectories, and logs are retained in the private incremental checkpoint. `source_snapshots/` contains byte-exact historical V50 versions of changed files; unchanged source files are provided in the current tree. See `V50_RESEARCH_REPORT.md` for limitations and reproduction commands. These pilots do not establish overall superiority or solve N80/N100.

@@ -67,6 +67,14 @@ these are not imported wholesale into Git. Reports preserve their original
 checkpoint context and may refer to files present only in those archives.
 Do not use the pilot numbers as formal benchmark results.
 
+## V50 research branch (not main/default)
+
+[Research report](V50_RESEARCH_REPORT.md) · [compact evidence and frozen fresh inputs](results/v50_checkpoint/README.md).
+Budget-aware coverage: one new strict success in a six-instance fresh pilot
+(1/6 vs 0/6 V47 and 0/6 V49 mixed), but N80/N100 remain unsolved.
+All 173 regression tests pass. Offline quality diagnostics are separate
+from the original 5 s feasibility budget. No default solver is replaced.
+
 ## Repository Structure
 
 ```

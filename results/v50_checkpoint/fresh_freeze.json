@@ -1,0 +1,44 @@
+{
+  "modes": [
+    "v47",
+    "v49mixed",
+    "v50_budget"
+  ],
+  "seed": 0,
+  "budget_s": 5,
+  "case_ids": [
+    [
+      50,
+      20011
+    ],
+    [
+      50,
+      20012
+    ],
+    [
+      50,
+      20013
+    ],
+    [
+      50,
+      20014
+    ],
+    [
+      80,
+      20011
+    ],
+    [
+      100,
+      20011
+    ]
+  ],
+  "source_sha256": {
+    "scripts/experimental/v50/adaptive_solver.py": "6fed22388cfa608a1f20641ca6ee243915aff63a969e38327e6aeebd8d4e4b66",
+    "scripts/experimental/v50/closure_compression.py": "59464c6ddabb29c3f6cb5a9073098533c27c01d5118bbacda6d2a87f342b73a8",
+    "scripts/experimental/v50/direction_policy.py": "57702b01355e29a8811d7d3922b1ff97fd5166a050bfe8d3f5bcf5402418ae56",
+    "scripts/experimental/v50/reverse_cache.py": "ac6c4bc576a9a6ac60550a8342df17d782740e2bfaae1914ead627413fe65b92",
+    "scripts/experimental/v50/run_pair.py": "8533a9c1665c9371fb5b926ac8654e4b9e56a5cacae44cec09b7694ad26960aa",
+    "scripts/experimental/v50/test_v50.py": "a29487fafc4c4fe3cb2eb1901eed0657077ed9df55d81fcbf3e070d22ee940fb",
+    "scripts/experimental/v50/wait_compression.py": "b58fc79908c12fb564b5221f41ce4302f7148371a2b2ee70dbaaaac8d4062e2a"
+  }
+}
