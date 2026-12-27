@@ -14,14 +14,16 @@ from fragments import plan,fast_clash as clash,assemble
 from reassign import improve
 
 def solve(file,seed=0,budget=5.,output=None,absolute_deadline=None,progress=None,
-          mode='fragment',gap=3,pad=5,switch=8,orientation=None,variant=0):
+          mode='fragment',gap=3,pad=5,switch=8,orientation=None,variant=0,schedule_selector=None,joint_repair=None):
     t0=time.perf_counter();deadline=min(t0+budget,absolute_deadline) if absolute_deadline else t0+budget
     d,cfg,g,cap,stride,_,base,score=initialize(file,'staggered');n=len(base)
     cutoff=deadline-(1.05 if n>=80 else .68);rng=np.random.default_rng(seed)
     m=model(d,g,cfg,stride,cap)
     r=dict(instance=Path(file).stem,instance_hash=d['instance_hash'],seed=seed,mode=mode,strict_success=False,status='failed',cap_ticks=cap,hard_log=[],events=[])
     if m is None:return r
-    if orientation is None:
+    if schedule_selector is not None:
+        cc=schedule_selector(m,n,cap,gap,pad,min(cutoff-.2,t0+1.0),switch)
+    elif orientation is None:
         # Use both outward/inward orders if needed; same physical model.
         cc=candidates(m,n,cap,gap,pad,min(cutoff-.2,t0+1.0),switch)
     else:cc=[schedule(m,n,cap,orientation,gap,pad,switch=switch)]
@@ -121,6 +123,13 @@ def solve(file,seed=0,budget=5.,output=None,absolute_deadline=None,progress=None
                 top=ranked[:min(len(keys),2*size)]
                 rem=ranked[:size]
             trial={a:p for a,p in routes.items() if a not in rem}
+            if joint_repair is not None and 1<=len(rem)<=7 and time.perf_counter()<cutoff-.035:
+                group=[k]+rem
+                jr,info=joint_repair(g,[T[a] for a in group],m[5],{**static,**trial},cfg,stride,
+                    min(cutoff-.022,time.perf_counter()+.18),initial={**{a:routes[a] for a in rem},**({k:cand} if cand is not None else {})})
+                ev.append(dict(key=k,method='bounded_joint',group=group,info=info,accepted=jr is not None))
+                if jr is not None:
+                    routes={**trial,**jr};remember();continue
             todo=[k]+sorted(rem,key=lambda a:(-difficulty[a],slack[a],a))
             if cand is not None:trial[k]=cand;todo=todo[1:]
             for a in todo:
